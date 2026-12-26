@@ -6,6 +6,20 @@ export type ProductCategory =
 
 export type CatalogFilter = 'Todos' | ProductCategory;
 
+export type SortOption = 'featured' | 'price_asc' | 'price_desc';
+
+export type ShippingZoneId = 'sdq' | 'cibao' | 'este' | 'interior';
+
+export interface ShippingZone {
+  id: ShippingZoneId;
+  label: string;
+  cityDefault: string;
+  eta: string;
+  method: string;
+  feeDop: number;
+  cashOnDelivery: boolean;
+}
+
 export interface ProductVariant {
   id: string;
   sizeLabel: string;

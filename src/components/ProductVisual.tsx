@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import onCreatineImg from '../assets/images/real/on-creatine.png';
 import muscletechCreatineImg from '../assets/images/real/muscletech-creatine.webp';
 import dymatizeCreatineImg from '../assets/images/real/dymatize-creatine.jpg';
@@ -57,15 +57,23 @@ export function ProductVisual({
   priority = false,
   imageClassName = '',
 }: ProductVisualProps) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [hasError, setHasError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(priority);
   const resolvedSrc = STUDIO_IMAGE_MAP[src] ?? src;
   const needsMultiply = WHITE_BG_JPGS.has(src);
+
+  useEffect(() => {
+    setHasError(false);
+    if (priority || imgRef.current?.complete) {
+      setLoaded(true);
+    }
+  }, [resolvedSrc, priority]);
 
   if (hasError || !resolvedSrc) {
     return (
       <div
-        className={`relative flex items-center justify-center bg-[#F4F5F7] text-xs text-[#555B66] select-none ${className}`}
+        className={`relative flex items-center justify-center bg-[#EFECE5] text-xs text-[#5B564F] select-none ${className}`}
         role="img"
         aria-label={alt}
       >
@@ -80,13 +88,15 @@ export function ProductVisual({
   return (
     <div className={`relative overflow-hidden ${className}`}>
       <img
+        ref={imgRef}
         src={resolvedSrc}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={priority ? 'eager' : 'lazy'}
+        decoding={priority ? 'sync' : 'async'}
         onLoad={() => setLoaded(true)}
         onError={() => setHasError(true)}
-        className={`h-full w-full object-contain object-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`h-full w-full object-contain object-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
           needsMultiply ? 'mix-blend-multiply' : ''
         } ${loaded ? 'opacity-100' : 'opacity-0'} ${imageClassName}`}
       />

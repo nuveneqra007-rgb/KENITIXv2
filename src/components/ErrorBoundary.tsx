@@ -26,19 +26,18 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F3EF] px-6 text-center text-[#141414]">
-        <p className="font-mono text-xs font-bold tracking-[0.14em] text-[#EA580C] uppercase">
-          KINETIX RD
-        </p>
-        <h1 className="kx-display mt-3 text-3xl sm:text-4xl">Algo salió mal al cargar la tienda</h1>
-        <p className="mt-3 max-w-md text-sm text-[#5E5B56]">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F5F3EF] px-6 text-center text-[#171615]">
+        <h1 className="font-display text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">
+          Algo salió mal al cargar la tienda
+        </h1>
+        <p className="mt-3 max-w-md text-base text-[#5B564F]">
           Recarga la página para restaurar tu bolsa o escríbenos directo por WhatsApp.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="h-11 rounded-full bg-[#EA580C] px-6 text-xs font-bold text-white uppercase"
+            className="h-11 rounded-[3px] bg-[#9E1F28] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#7E171F]"
           >
             Recargar tienda
           </button>
@@ -48,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center rounded-full border border-[#141414] px-6 text-xs font-bold text-[#141414] uppercase"
+            className="inline-flex h-11 items-center rounded-[3px] border border-[#171615] px-6 text-sm font-semibold text-[#171615]"
           >
             Pedir por WhatsApp
           </a>

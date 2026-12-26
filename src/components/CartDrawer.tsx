@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
+  ArrowRight,
   CheckCircle2,
   MessageCircle,
   Minus,
@@ -9,574 +10,520 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import type { CartItem, CheckoutFormData } from '../types/store';
+import type { CartItem, CheckoutFormData, ShippingZoneId } from '../types/store';
 import {
   FREE_SHIPPING_THRESHOLD_DOP,
-  STANDARD_SHIPPING_DOP,
+  SHIPPING_ZONES,
   WHATSAPP_PHONE,
   formatDop,
+  getShippingZone,
 } from '../utils/format';
 import { ProductVisual } from './ProductVisual';
 
 interface CartDrawerProps {
   isOpen: boolean;
   items: CartItem[];
+  selectedZoneId: ShippingZoneId;
+  onSelectZone: (zoneId: ShippingZoneId) => void;
   onClose: () => void;
   onUpdateQuantity: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
   onClearCart: () => void;
 }
 
-const INITIAL_FORM: CheckoutFormData = {
-  fullName: '',
-  phone: '',
-  city: 'Santo Domingo, DN',
-  address: '',
-  paymentMethod: 'contra_entrega',
-  notes: '',
-};
-
-const RD_CITIES = [
-  'Santo Domingo, DN',
-  'Santo Domingo Este / Norte / Oeste',
-  'Santiago de los Caballeros',
-  'Punta Cana / Bávaro',
-  'La Romana',
-  'San Pedro de Macorís',
-  'La Vega / San Francisco',
-  'Puerto Plata',
-  'Otra provincia (MetroPac / Caribe Tours)',
-] as const;
-
 export function CartDrawer({
   isOpen,
   items,
+  selectedZoneId,
+  onSelectZone,
   onClose,
   onUpdateQuantity,
   onRemoveItem,
   onClearCart,
 }: CartDrawerProps) {
-  const [checkoutMode, setCheckoutMode] = useState<'cart' | 'form' | 'confirmed'>('cart');
-  const [formData, setFormData] = useState<CheckoutFormData>(INITIAL_FORM);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [confirmedOrder, setConfirmedOrder] = useState<{
-    orderNumber: string;
-    totalDop: number;
-    paymentLabel: string;
-    whatsappUrl: string;
-  } | null>(null);
-
-  const [rendered, setRendered] = useState(isOpen);
-  const [closing, setClosing] = useState(false);
+  const activeZone = getShippingZone(selectedZoneId);
+  const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
+  const [orderRef, setOrderRef] = useState('');
+  const [form, setForm] = useState<CheckoutFormData>({
+    fullName: '',
+    phone: '',
+    city: activeZone.cityDefault,
+    address: '',
+    paymentMethod: activeZone.cashOnDelivery ? 'contra_entrega' : 'transferencia',
+    notes: '',
+  });
 
   useEffect(() => {
-    if (isOpen) {
-      setRendered(true);
-      setClosing(false);
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = '';
-      };
-    }
-    if (rendered) {
-      setClosing(true);
-      const timer = window.setTimeout(() => {
-        setRendered(false);
-        setClosing(false);
-      }, 210);
-      document.body.style.overflow = '';
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [isOpen, rendered]);
+    setForm((prev) => ({
+      ...prev,
+      city: activeZone.cityDefault,
+      paymentMethod: activeZone.cashOnDelivery ? prev.paymentMethod : 'transferencia',
+    }));
+  }, [activeZone.cityDefault, activeZone.cashOnDelivery]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [isOpen, onClose]);
 
-  const summary = useMemo(() => {
-    const subtotalDop = items.reduce((sum, item) => sum + item.unitPriceDop * item.quantity, 0);
-    const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
-    const distinctProducts = new Set(items.map((item) => item.productId)).size;
-    const hasStackItems = items.some((item) => item.fromStack);
+  const subtotalDop = items.reduce((sum, item) => sum + item.unitPriceDop * item.quantity, 0);
+  const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
+  const distinctCount = new Set(items.map((item) => item.productId)).size;
 
-    let stackRate = 0;
-    if (distinctProducts >= 3 || (hasStackItems && totalUnits >= 3)) {
-      stackRate = 0.15;
-    } else if (distinctProducts === 2 || (hasStackItems && totalUnits >= 2)) {
-      stackRate = 0.1;
-    }
+  const comboDiscountRate = distinctCount >= 3 ? 0.15 : distinctCount >= 2 ? 0.1 : 0;
+  const comboDiscountDop = Math.round(subtotalDop * comboDiscountRate);
+  const afterDiscountDop = Math.max(0, subtotalDop - comboDiscountDop);
+  const shippingDop =
+    afterDiscountDop === 0 || afterDiscountDop >= FREE_SHIPPING_THRESHOLD_DOP
+      ? 0
+      : activeZone.feeDop;
+  const totalDop = afterDiscountDop + shippingDop;
 
-    const stackDiscountDop = Math.round(subtotalDop * stackRate);
-    const discountedSubtotal = subtotalDop - stackDiscountDop;
-    const qualifiesFreeShipping =
-      discountedSubtotal >= FREE_SHIPPING_THRESHOLD_DOP || items.length === 0;
-    const shippingDop = qualifiesFreeShipping ? 0 : STANDARD_SHIPPING_DOP;
-    const finalTotalDop = discountedSubtotal + shippingDop;
-    const remainingForFreeShipping = Math.max(
-      0,
-      FREE_SHIPPING_THRESHOLD_DOP - discountedSubtotal
-    );
-    const shippingProgress = Math.min(
-      100,
-      Math.round((discountedSubtotal / FREE_SHIPPING_THRESHOLD_DOP) * 100)
-    );
+  const missingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD_DOP - afterDiscountDop);
+  const freeShippingPct = Math.min(100, Math.round((afterDiscountDop / FREE_SHIPPING_THRESHOLD_DOP) * 100));
 
-    return {
-      subtotalDop,
-      totalUnits,
-      stackRate,
-      stackDiscountDop,
-      qualifiesFreeShipping,
-      shippingDop,
-      finalTotalDop,
-      remainingForFreeShipping,
-      shippingProgress,
-    };
-  }, [items]);
-
-  const buildWhatsAppUrl = (orderCode?: string): string => {
-    const lines: string[] = [
-      'Hola KINETIX, quiero confirmar mi pedido:',
-      ...(orderCode ? [`Referencia web: ${orderCode}`] : []),
-      '',
+  const buildWhatsappUrl = (refCode?: string) => {
+    const lines = [
+      `Hola KINETIX, quiero confirmar mi pedido${refCode ? ` (${refCode})` : ''}:`,
       ...items.map(
         (item) =>
-          `- ${item.quantity}x ${item.name} (${item.sizeLabel}, ${item.flavor}) — ${formatDop(
-            item.unitPriceDop * item.quantity
-          )}`
+          `• ${item.quantity}x ${item.name} (${item.sizeLabel}, ${item.flavor}) — ${formatDop(item.unitPriceDop * item.quantity)}`
       ),
-      '',
-      `Subtotal: ${formatDop(summary.subtotalDop)}`,
-    ];
-
-    if (summary.stackDiscountDop > 0) {
-      lines.push(
-        `Descuento Combo (-${Math.round(summary.stackRate * 100)}%): -${formatDop(
-          summary.stackDiscountDop
-        )}`
-      );
-    }
-
-    lines.push(
-      `Envío RD: ${summary.shippingDop === 0 ? 'Gratis' : formatDop(summary.shippingDop)}`,
-      `Total a pagar: ${formatDop(summary.finalTotalDop)}`
-    );
-
-    if (formData.fullName.trim()) {
-      lines.push(
-        '',
-        `Cliente: ${formData.fullName.trim()}`,
-        `Teléfono: ${formData.phone.trim() || 'No indicado'}`,
-        `Ciudad: ${formData.city}`,
-        `Dirección: ${formData.address.trim() || 'A coordinar'}`,
-        `Pago: ${
-          formData.paymentMethod === 'contra_entrega'
-            ? 'Pago contra entrega'
-            : 'Transferencia bancaria (Popular / BHD / Banreservas)'
-        }`
-      );
-    }
+      `Zona: ${activeZone.label} (${activeZone.eta})`,
+      comboDiscountDop > 0
+        ? `Ahorro combo (${Math.round(comboDiscountRate * 100)}%): -${formatDop(comboDiscountDop)}`
+        : null,
+      `Envío: ${shippingDop === 0 ? 'GRATIS' : formatDop(shippingDop)}`,
+      `Total: ${formatDop(totalDop)}`,
+      form.fullName ? `Nombre: ${form.fullName}` : null,
+      form.phone ? `Teléfono: ${form.phone}` : null,
+      form.city ? `Ciudad: ${form.city}` : null,
+      form.address ? `Dirección: ${form.address}` : null,
+      `Pago: ${form.paymentMethod === 'contra_entrega' ? 'Contra entrega' : 'Transferencia bancaria'}`,
+    ].filter(Boolean);
 
     return `https://wa.me/${WHATSAPP_PHONE}?text=${encodeURIComponent(lines.join('\n'))}`;
   };
 
-  const whatsappDirectUrl = buildWhatsAppUrl();
-
-  const handleCheckoutSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!formData.fullName.trim() || !formData.phone.trim() || !formData.address.trim()) {
-      setFormError('Completa tu nombre, teléfono y dirección de entrega.');
-      return;
-    }
-
-    setFormError(null);
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const orderNumber = `KX-2026-${randomSuffix}`;
-    const paymentLabel =
-      formData.paymentMethod === 'contra_entrega'
-        ? 'Pago contra entrega'
-        : 'Transferencia bancaria';
-
-    setConfirmedOrder({
-      orderNumber,
-      totalDop: summary.finalTotalDop,
-      paymentLabel,
-      whatsappUrl: buildWhatsAppUrl(orderNumber),
-    });
-    onClearCart();
-    setCheckoutMode('confirmed');
+  const handleSubmitOrder = (e: FormEvent) => {
+    e.preventDefault();
+    const ref = `KX-${Math.floor(100000 + Math.random() * 900000)}`;
+    setOrderRef(ref);
+    setStep('confirmed');
   };
 
-  if (!rendered) return null;
+  const handleCloseAll = () => {
+    if (step === 'confirmed') {
+      onClearCart();
+      setStep('cart');
+    }
+    onClose();
+  };
 
   return (
     <div
-      className={`${closing ? 'kx-fade-out' : 'kx-fade-in'} fixed inset-0 z-50 flex justify-end bg-[#141414]/65 backdrop-blur-xs`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Bolsa de compras KINETIX"
-      onClick={onClose}
+      aria-hidden={!isOpen}
+      className={`fixed inset-0 z-50 transition-opacity duration-200 ${
+        isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+      }`}
     >
+      {/* Backdrop */}
       <div
-        className={`${closing ? 'kx-slide-out-right' : 'kx-slide-in-right'} flex h-[100dvh] w-full max-w-[440px] flex-col border-l border-[#DDD9D0] bg-white shadow-2xl`}
-        onClick={(event) => event.stopPropagation()}
+        onClick={handleCloseAll}
+        className="absolute inset-0 bg-[#181617]/60"
+      />
+
+      {/* Drawer Panel (iOS-grade drawer curve) */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Bolsa de compras KINETIX"
+        style={{
+          transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
+        }}
+        className={`absolute top-0 right-0 flex h-[100dvh] w-full max-w-[440px] flex-col border-l border-[#DDD8CE] bg-[#F5F3EF] text-[#171615] shadow-2xl transition-transform duration-300 ${
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#ECE8DF] px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between border-b border-[#DDD8CE] bg-white px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="h-4 w-4 text-[#EA580C]" aria-hidden="true" />
-            <h2 className="text-base font-bold text-[#141414]">
-              {checkoutMode === 'confirmed'
-                ? 'Pedido confirmado'
-                : checkoutMode === 'form'
-                  ? 'Datos de entrega en RD'
-                  : 'Tu bolsa'}
+            <ShoppingBag className="h-5 w-5 text-[#9E1F28]" aria-hidden="true" />
+            <h2 className="font-display text-base font-bold text-[#171615]">
+              {step === 'cart' && `Tu bolsa (${totalUnits})`}
+              {step === 'checkout' && 'Datos de entrega RD'}
+              {step === 'confirmed' && 'Pedido listo'}
             </h2>
-            {checkoutMode !== 'confirmed' && (
-              <span className="font-mono text-xs font-semibold tabular-nums text-[#5E5B56]">
-                ({summary.totalUnits})
-              </span>
-            )}
           </div>
+
           <button
             type="button"
-            onClick={() => {
-              if (checkoutMode === 'confirmed') {
-                setCheckoutMode('cart');
-                setConfirmedOrder(null);
-              }
-              onClose();
-            }}
+            onClick={handleCloseAll}
             aria-label="Cerrar bolsa"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DDD9D0] text-[#141414] hover:bg-[#F4F3EF]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[3px] border border-[#DDD8CE] bg-[#F5F3EF] text-[#171615] transition-colors hover:border-[#171615]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Free Shipping Progress */}
-        {items.length > 0 && checkoutMode !== 'confirmed' && (
-          <div className="border-b border-[#ECE8DF] bg-[#F4F3EF] px-5 py-3.5 sm:px-6">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#141414]">
-                <Truck className="h-3.5 w-3.5 text-[#EA580C]" aria-hidden="true" />
-                {summary.qualifiesFreeShipping ? (
-                  <span className="font-semibold text-[#EA580C]">Envío gratis desbloqueado</span>
-                ) : (
-                  <span>
-                    Te faltan{' '}
-                    <strong className="font-mono tabular-nums">
-                      {formatDop(summary.remainingForFreeShipping)}
-                    </strong>{' '}
-                    para envío gratis
-                  </span>
-                )}
+        {step !== 'confirmed' && items.length > 0 && (
+          <div className="border-b border-[#DDD8CE] bg-white px-5 py-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[#171615]">
+                <Truck className="h-3.5 w-3.5 text-[#9E1F28]" aria-hidden="true" />
+                {missingForFreeShipping === 0
+                  ? `Envío gratis desbloqueado (${activeZone.label})`
+                  : `Te faltan ${formatDop(missingForFreeShipping)} para envío gratis`}
               </span>
-              <span className="font-mono text-[11px] tabular-nums text-[#5E5B56]">
-                {summary.shippingProgress}%
-              </span>
+              <span className="font-mono text-[#5B564F] tabular-nums">{freeShippingPct}%</span>
             </div>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#DDD9D0]">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[#E9E5DD]">
               <div
-                style={{ width: `${summary.shippingProgress}%` }}
-                className="h-full rounded-full bg-[#EA580C] transition-[width] duration-300"
+                className="h-full bg-[#9E1F28] transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                style={{ width: `${freeShippingPct}%` }}
               />
             </div>
           </div>
         )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-          {checkoutMode === 'confirmed' && confirmedOrder ? (
-            <div className="py-6">
-              <div className="flex items-center gap-3 text-[#EA580C]">
-                <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-mono text-xs font-bold tabular-nums">
-                    Orden {confirmedOrder.orderNumber}
-                  </p>
-                  <h3 className="text-lg font-bold text-[#141414]">Pedido registrado</h3>
-                </div>
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-[#5E5B56]">
-                Envía tu referencia por WhatsApp para coordinar la entrega con{' '}
-                <strong className="text-[#141414]">{confirmedOrder.paymentLabel}</strong>.
-              </p>
-              <div className="mt-6 space-y-3">
-                <a
-                  href={confirmedOrder.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-5 text-sm font-semibold text-white hover:bg-[#C2410C]"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Confirmar por WhatsApp</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckoutMode('cart');
-                    setConfirmedOrder(null);
-                    onClose();
-                  }}
-                  className="flex h-11 w-full items-center justify-center rounded-full border border-[#DDD9D0] text-sm font-semibold text-[#141414] hover:bg-[#F4F3EF]"
-                >
-                  Seguir explorando
-                </button>
-              </div>
-            </div>
-          ) : items.length === 0 ? (
+        <div className="flex-1 overflow-y-auto px-5 py-5">
+          {items.length === 0 && step !== 'confirmed' ? (
             <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-              <ShoppingBag className="h-8 w-8 text-[#8C877E]" aria-hidden="true" />
-              <p className="mt-4 text-base font-bold text-[#141414]">Tu bolsa está vacía</p>
-              <p className="mt-1.5 max-w-[26ch] text-sm text-[#5E5B56]">
-                Agrega productos del catálogo o elige un combo para ahorrar hasta 15%.
+              <div className="flex h-14 w-14 items-center justify-center rounded-[3px] border border-[#DDD8CE] bg-white text-[#6B655D]">
+                <ShoppingBag className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <p className="mt-4 font-display text-lg font-bold text-[#171615]">
+                Tu bolsa está vacía
               </p>
-              <a
-                href="#catalogo"
-                onClick={onClose}
-                className="mt-6 inline-flex h-10 items-center rounded-full bg-[#EA580C] px-5 text-xs font-bold text-white hover:bg-[#C2410C]"
-              >
-                Ver catálogo
-              </a>
-            </div>
-          ) : checkoutMode === 'form' ? (
-            <form id="kinetix-pro-checkout" onSubmit={handleCheckoutSubmit} className="space-y-4">
+              <p className="mt-1 max-w-xs text-sm text-[#5B564F]">
+                Agrega creatina, proteína o pre-entreno. Con 2 productos ahorras 10% y con 3 ahorras
+                15%.
+              </p>
               <button
                 type="button"
-                onClick={() => setCheckoutMode('cart')}
-                className="text-xs font-semibold text-[#EA580C] underline underline-offset-4"
+                onClick={onClose}
+                className="mt-6 inline-flex h-11 items-center rounded-[3px] bg-[#9E1F28] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7E171F]"
               >
-                ← Volver a tu bolsa
+                Explorar catálogo
               </button>
-
-              <div>
-                <label htmlFor="pro-name" className="block text-xs font-bold text-[#141414]">
-                  Nombre completo *
-                </label>
-                <input
-                  id="pro-name"
-                  type="text"
-                  autoComplete="name"
-                  required
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="Ej. Rafael Mendoza"
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#DDD9D0] px-3 text-base text-[#141414] focus:border-[#EA580C] focus:outline-none sm:h-10 sm:text-sm"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="pro-phone" className="block text-xs font-bold text-[#141414]">
-                  Teléfono / WhatsApp (RD) *
-                </label>
-                <input
-                  id="pro-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="Ej. 809-555-0192"
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#DDD9D0] px-3 font-mono text-base text-[#141414] focus:border-[#EA580C] focus:outline-none sm:h-10 sm:text-sm"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="pro-city" className="block text-xs font-bold text-[#141414]">
-                  Ciudad / Provincia
+            </div>
+          ) : step === 'cart' ? (
+            <div className="space-y-3">
+              {/* Inline RD Shipping Zone Picker */}
+              <div className="rounded-[3px] border border-[#DDD8CE] bg-white p-3">
+                <label
+                  htmlFor="drawer-zone"
+                  className="block text-xs font-semibold text-[#5B564F]"
+                >
+                  Zona de envío en RD
                 </label>
                 <select
-                  id="pro-city"
-                  value={formData.city}
-                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#DDD9D0] bg-white px-3 text-base text-[#141414] focus:border-[#EA580C] focus:outline-none sm:h-10 sm:text-sm"
+                  id="drawer-zone"
+                  value={selectedZoneId}
+                  onChange={(e) => onSelectZone(e.target.value as ShippingZoneId)}
+                  className="mt-1.5 h-10 w-full rounded-[3px] border border-[#D4CEC3] bg-[#F5F3EF] px-2.5 text-base font-medium text-[#171615] focus:border-[#9E1F28] focus:outline-none sm:text-sm"
                 >
-                  {RD_CITIES.map((city) => (
-                    <option key={city} value={city}>
-                      {city}
+                  {SHIPPING_ZONES.map((zone) => (
+                    <option key={zone.id} value={zone.id}>
+                      {zone.label} ({zone.eta} ·{' '}
+                      {afterDiscountDop >= FREE_SHIPPING_THRESHOLD_DOP
+                        ? 'Gratis'
+                        : formatDop(zone.feeDop)}
+                      )
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div>
-                <label htmlFor="pro-address" className="block text-xs font-bold text-[#141414]">
-                  Sector y dirección *
-                </label>
-                <textarea
-                  id="pro-address"
-                  rows={2}
-                  autoComplete="street-address"
-                  required
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  placeholder="Ej. Piantini, Calle Roberto Pastoriza #112"
-                  className="mt-1.5 w-full rounded-lg border border-[#DDD9D0] p-3 text-base text-[#141414] focus:border-[#EA580C] focus:outline-none sm:text-sm"
-                />
-              </div>
-
-              <div>
-                <span className="block text-xs font-bold text-[#141414]">Método de pago</span>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'contra_entrega', label: 'Contra entrega' },
-                      { id: 'transferencia', label: 'Transferencia RD' },
-                    ] as const
-                  ).map((method) => (
-                    <button
-                      key={method.id}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, paymentMethod: method.id })}
-                      className={`h-10 rounded-lg border text-xs font-semibold transition-colors ${
-                        formData.paymentMethod === method.id
-                          ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#EA580C]'
-                          : 'border-[#DDD9D0] text-[#5E5B56] hover:text-[#141414]'
-                      }`}
-                    >
-                      {method.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {formError && (
-                <p className="text-xs font-medium text-red-700" role="alert">
-                  {formError}
-                </p>
-              )}
-            </form>
-          ) : (
-            <ul className="divide-y divide-[#ECE8DF]">
               {items.map((item) => (
-                <li key={item.key} className="flex gap-4 py-4 first:pt-0">
-                  <ProductVisual
-                    src={item.image}
-                    alt={item.name}
-                    label={item.name}
-                    className="h-20 w-20 shrink-0 rounded-xl bg-[#E9E6DF]/70 p-1.5"
-                  />
-                  <div className="flex flex-1 flex-col justify-between">
+                <div
+                  key={item.key}
+                  className="flex gap-3.5 rounded-[3px] border border-[#DDD8CE] bg-white p-3.5"
+                >
+                  <div className="flex h-18 w-18 shrink-0 items-center justify-center rounded-[2px] bg-[#EFECE5] p-1.5">
+                    <ProductVisual
+                      src={item.image}
+                      alt={item.name}
+                      label={item.name}
+                      className="h-full w-full"
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold leading-snug text-[#141414]">{item.name}</p>
-                        <p className="mt-0.5 font-mono text-xs text-[#5E5B56]">
-                          {item.sizeLabel} · {item.flavor}
-                        </p>
-                      </div>
+                      <p className="font-display text-sm font-bold leading-snug text-[#171615]">
+                        {item.name}
+                      </p>
                       <button
                         type="button"
                         onClick={() => onRemoveItem(item.key)}
                         aria-label={`Eliminar ${item.name}`}
-                        className="p-1 text-[#8C877E] hover:text-[#EA580C]"
+                        className="text-[#787269] transition-colors hover:text-[#9E1F28]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
+                    <p className="mt-0.5 font-mono text-xs text-[#5B564F]">
+                      {item.sizeLabel} · {item.flavor}
+                    </p>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center rounded-full border border-[#DDD9D0]">
+                    <div className="mt-3 flex items-center justify-between">
+                      <div className="inline-flex items-center rounded-[2px] border border-[#DDD8CE] bg-[#F5F3EF]">
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(item.key, -1)}
-                          aria-label={`Disminuir cantidad de ${item.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center text-[#141414] hover:bg-[#F4F3EF]"
+                          aria-label="Restar unidad"
+                          className="flex h-8 w-8 items-center justify-center text-[#171615] hover:bg-[#E9E5DD]"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="w-8 text-center font-mono text-xs font-bold tabular-nums text-[#141414]">
+                        <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums">
                           {item.quantity}
                         </span>
                         <button
                           type="button"
                           onClick={() => onUpdateQuantity(item.key, 1)}
-                          aria-label={`Aumentar cantidad de ${item.name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center text-[#141414] hover:bg-[#F4F3EF]"
+                          aria-label="Sumar unidad"
+                          className="flex h-8 w-8 items-center justify-center text-[#171615] hover:bg-[#E9E5DD]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="font-mono text-sm font-bold tabular-nums text-[#141414]">
+
+                      <p className="font-mono text-sm font-semibold tabular-nums text-[#171615]">
                         {formatDop(item.unitPriceDop * item.quantity)}
                       </p>
                     </div>
                   </div>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
+          ) : step === 'checkout' ? (
+            <form id="kinetix-checkout-form" onSubmit={handleSubmitOrder} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="chk-name"
+                  className="mb-1.5 block text-sm font-medium text-[#171615]"
+                >
+                  Nombre completo
+                </label>
+                <input
+                  id="chk-name"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  value={form.fullName}
+                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                  placeholder="Ej. Carlos Méndez"
+                  className="h-12 w-full rounded-[3px] border border-[#CCC6BA] bg-white px-3.5 text-base text-[#171615] focus:border-[#9E1F28] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="chk-phone"
+                  className="mb-1.5 block text-sm font-medium text-[#171615]"
+                >
+                  Teléfono / WhatsApp
+                </label>
+                <input
+                  id="chk-phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  placeholder="809-555-0199"
+                  className="h-12 w-full rounded-[3px] border border-[#CCC6BA] bg-white px-3.5 text-base text-[#171615] focus:border-[#9E1F28] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="chk-city"
+                  className="mb-1.5 block text-sm font-medium text-[#171615]"
+                >
+                  Ciudad / Sector
+                </label>
+                <input
+                  id="chk-city"
+                  type="text"
+                  required
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  className="h-12 w-full rounded-[3px] border border-[#CCC6BA] bg-white px-3.5 text-base text-[#171615] focus:border-[#9E1F28] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="chk-address"
+                  className="mb-1.5 block text-sm font-medium text-[#171615]"
+                >
+                  Dirección de entrega
+                </label>
+                <input
+                  id="chk-address"
+                  type="text"
+                  required
+                  autoComplete="street-address"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="Calle, edificio o referencia cercana"
+                  className="h-12 w-full rounded-[3px] border border-[#CCC6BA] bg-white px-3.5 text-base text-[#171615] focus:border-[#9E1F28] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <span className="mb-1.5 block text-sm font-medium text-[#171615]">
+                  Método de pago
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'contra_entrega', label: 'Contra entrega' },
+                      { id: 'transferencia', label: 'Transferencia RD' },
+                    ] as const
+                  ).map((method) => {
+                    const active = form.paymentMethod === method.id;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setForm({ ...form, paymentMethod: method.id })}
+                        className={`h-11 rounded-[3px] border text-sm font-semibold transition-colors ${
+                          active
+                            ? 'border-[#171615] bg-[#171615] text-white'
+                            : 'border-[#CCC6BA] bg-white text-[#4D4842] hover:border-[#171615]'
+                        }`}
+                      >
+                        {method.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-col items-center py-8 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-[3px] bg-[#9E1F28] text-white">
+                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <p className="mt-4 font-mono text-xs font-semibold text-[#9E1F28]">
+                Orden {orderRef}
+              </p>
+              <h3 className="mt-1 font-display text-2xl font-bold text-[#171615]">
+                Pedido registrado
+              </h3>
+              <p className="mt-2 max-w-xs text-sm leading-relaxed text-[#5B564F]">
+                Envía el resumen por WhatsApp para coordinar la hora exacta de despacho en{' '}
+                {activeZone.label}.
+              </p>
+
+              <a
+                href={buildWhatsappUrl(orderRef)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-[#9E1F28] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7E171F]"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                <span>Confirmar por WhatsApp RD</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={handleCloseAll}
+                className="mt-3 text-sm font-medium text-[#5B564F] underline underline-offset-4 hover:text-[#171615]"
+              >
+                Seguir comprando
+              </button>
+            </div>
           )}
         </div>
 
-        {/* Sticky Footer */}
-        {items.length > 0 && checkoutMode !== 'confirmed' && (
+        {/* Footer Totals & Actions */}
+        {items.length > 0 && step !== 'confirmed' && (
           <div
-            style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
-            className="border-t border-[#ECE8DF] bg-[#F4F3EF] px-5 pt-4 sm:px-6 sm:pt-5"
+            className="border-t border-[#DDD8CE] bg-white px-5 pt-4"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
           >
-            <dl className="space-y-2 text-xs sm:text-sm">
-              <div className="flex justify-between text-[#5E5B56]">
-                <dt>Subtotal</dt>
-                <dd className="font-mono tabular-nums">{formatDop(summary.subtotalDop)}</dd>
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between text-[#5B564F]">
+                <span>Subtotal</span>
+                <span className="font-mono tabular-nums">{formatDop(subtotalDop)}</span>
               </div>
-              {summary.stackDiscountDop > 0 && (
-                <div className="flex justify-between font-bold text-[#EA580C]">
-                  <dt>Descuento Combo (−{Math.round(summary.stackRate * 100)}%)</dt>
-                  <dd className="font-mono tabular-nums">−{formatDop(summary.stackDiscountDop)}</dd>
+              {comboDiscountDop > 0 && (
+                <div className="flex justify-between font-semibold text-[#9E1F28]">
+                  <span>Ahorro combo ({Math.round(comboDiscountRate * 100)}%)</span>
+                  <span className="font-mono tabular-nums">−{formatDop(comboDiscountDop)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-[#5E5B56]">
-                <dt>Envío en RD</dt>
-                <dd className="font-mono font-semibold text-[#141414]">
-                  {summary.shippingDop === 0 ? 'Gratis' : formatDop(summary.shippingDop)}
-                </dd>
+              <div className="flex justify-between text-[#5B564F]">
+                <span>Envío ({activeZone.label})</span>
+                <span className="font-mono font-semibold tabular-nums text-[#171615]">
+                  {shippingDop === 0 ? 'GRATIS' : formatDop(shippingDop)}
+                </span>
               </div>
-              <div className="flex items-baseline justify-between border-t border-[#DDD9D0] pt-2.5">
-                <dt className="font-bold text-[#141414]">Total estimado</dt>
-                <dd className="font-mono text-lg font-bold tabular-nums text-[#141414]">
-                  {formatDop(summary.finalTotalDop)}
-                </dd>
+              <div className="flex justify-between border-t border-[#ECE7DE] pt-2.5 text-base font-bold text-[#171615]">
+                <span>Total</span>
+                <span className="font-mono tabular-nums">{formatDop(totalDop)}</span>
               </div>
-            </dl>
+            </div>
 
-            <div className="mt-4 space-y-2.5">
-              {checkoutMode === 'form' ? (
-                <button
-                  type="submit"
-                  form="kinetix-pro-checkout"
-                  className="flex h-11 w-full items-center justify-center rounded-full bg-[#141414] px-4 text-xs font-bold text-white uppercase hover:bg-[#292929]"
-                >
-                  Confirmar pedido ({formatDop(summary.finalTotalDop)})
-                </button>
-              ) : (
+            {step === 'cart' ? (
+              <div className="mt-4 space-y-2">
                 <button
                   type="button"
-                  onClick={() => setCheckoutMode('form')}
-                  className="flex h-11 w-full items-center justify-center rounded-full border border-[#141414] bg-white px-4 text-xs font-bold text-[#141414] uppercase hover:bg-[#141414] hover:text-white"
+                  onClick={() => setStep('checkout')}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[3px] bg-[#9E1F28] px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#7E171F] active:scale-[0.98]"
                 >
-                  Checkout rápido (Contra entrega / Transferencia)
+                  <span>Continuar al envío</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-              )}
 
-              <a
-                href={whatsappDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#EA580C] px-4 text-xs font-bold text-white uppercase hover:bg-[#C2410C]"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                <span>Pedir directo por WhatsApp</span>
-              </a>
-            </div>
+                <a
+                  href={buildWhatsappUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[3px] border border-[#CCC6BA] bg-white px-5 text-sm font-semibold text-[#171615] transition-colors hover:border-[#171615]"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
+                  <span>Pedir directo por WhatsApp</span>
+                </a>
+              </div>
+            ) : (
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep('cart')}
+                  className="inline-flex h-12 items-center justify-center rounded-[3px] border border-[#CCC6BA] px-4 text-sm font-semibold text-[#171615] hover:border-[#171615]"
+                >
+                  Volver
+                </button>
+                <button
+                  type="submit"
+                  form="kinetix-checkout-form"
+                  className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[3px] bg-[#9E1F28] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7E171F]"
+                >
+                  <span>Confirmar pedido</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         )}
-      </div>
+      </aside>
     </div>
   );
 }

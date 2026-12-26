@@ -3,78 +3,132 @@ import type { CatalogFilter } from '../types/store';
 import { ProductVisual } from './ProductVisual';
 import { Reveal } from './Reveal';
 
-interface CategoryStripProps {
-  onSelectCategory: (filter: CatalogFilter) => void;
+interface GoalItem {
+  id: string;
+  filter: CatalogFilter;
+  recommendedComboId: string;
+  title: string;
+  subtitle: string;
+  image: string;
 }
 
-const CATEGORIES: {
-  title: string;
-  sub: string;
-  filter: CatalogFilter;
-  image: string;
-}[] = [
+const URBAN_GOALS: (GoalItem & { dot: string; tint: string })[] = [
   {
-    title: 'Creatinas',
-    sub: 'Fuerza y volumen',
+    id: 'goal-fuerza',
     filter: 'Creatina',
+    recommendedComboId: 'masa-fuerza',
+    title: 'Fuerza y volumen',
+    subtitle: 'Creatinas monohidratadas 5g',
     image: '/images/real/on-creatine.png',
+    dot: '#2D6A4F',
+    tint: '#EAEFE8',
   },
   {
-    title: 'Proteínas',
-    sub: 'Whey & Aisladas',
+    id: 'goal-definicion',
     filter: 'Proteína',
+    recommendedComboId: 'definicion-energia',
+    title: 'Definición magra',
+    subtitle: 'Whey, hidrolizada y Zero Carb',
     image: '/images/real/on-gold-whey.png',
+    dot: '#9E1F28',
+    tint: '#F2EBEA',
   },
   {
-    title: 'Pre-entrenos',
-    sub: 'Energía y enfoque',
+    id: 'goal-energia',
     filter: 'Pre-entreno',
+    recommendedComboId: 'definicion-energia',
+    title: 'Energía y enfoque',
+    subtitle: 'Pre-entrenos para sesiones duras',
     image: '/images/real/ghost-legend.webp',
+    dot: '#1B6E84',
+    tint: '#EAF1F3',
   },
   {
-    title: 'Recuperación',
-    sub: 'Magnesio, Omega-3 y ZMA',
+    id: 'goal-recuperacion',
     filter: 'Recuperación',
+    recommendedComboId: 'recuperacion-sueno',
+    title: 'Recuperación',
+    subtitle: 'Magnesio, Omega-3 y ZMA',
     image: '/images/real/now-magnesium-glycinate.png',
+    dot: '#A8572A',
+    tint: '#F3EDE9',
   },
 ];
 
-export function CategoryStrip({ onSelectCategory }: CategoryStripProps) {
+interface CategoryStripProps {
+  activeFilter: CatalogFilter;
+  onSelectGoal: (filter: CatalogFilter, recommendedComboId: string) => void;
+}
+
+export function CategoryStrip({ activeFilter, onSelectGoal }: CategoryStripProps) {
   return (
-    <section id="categorias" className="border-b border-[#E3DFD6] bg-[#FFFFFF] py-10 sm:py-12">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {CATEGORIES.map((cat, idx) => (
-            <Reveal key={cat.title} delay={idx * 45}>
-              <button
-                type="button"
-                onClick={() => onSelectCategory(cat.filter)}
-                className="kx-lift group flex w-full items-center gap-3.5 rounded-2xl border border-[#E3DFD6] bg-[#F4F3EF] p-3 text-left active:scale-[0.98] sm:p-4"
-              >
-                <div className="h-14 w-14 shrink-0 rounded-xl bg-white p-1.5 sm:h-16 sm:w-16">
-                  <ProductVisual
-                    src={cat.image}
-                    alt={cat.title}
-                    label={cat.title}
-                    className="h-full w-full bg-transparent"
-                    imageClassName="group-hover:scale-[1.08]"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-sm font-bold text-[#141414] sm:text-[15px]">
-                      {cat.title}
-                    </span>
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 text-[#5E5B56] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#EA580C]"
-                      aria-hidden="true"
+    <section
+      id="objetivos"
+      aria-label="Comprar por objetivo de entrenamiento"
+      className="border-b border-[#DDD8CE] bg-white"
+    >
+      <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-[#171615]">
+            Elige por objetivo
+          </h2>
+          <p className="text-sm text-[#5B564F]">
+            Filtra el catálogo y resalta el combo ideal para tu rutina.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {URBAN_GOALS.map((goal, idx) => {
+            const isActive = activeFilter === goal.filter;
+            return (
+              <Reveal key={goal.id} delayMs={idx * 45} className="h-full">
+                <button
+                  type="button"
+                  onClick={() => onSelectGoal(goal.filter, goal.recommendedComboId)}
+                  aria-pressed={isActive}
+                  className={`kx-card-lift group relative flex h-full w-full items-center gap-3.5 rounded-[3px] border p-3.5 text-left transition-colors ${
+                    isActive
+                      ? 'border-[#9E1F28] bg-[#FBF8F6]'
+                      : 'border-[#DDD8CE] bg-[#F5F3EF] hover:border-[#171615]/35 hover:bg-white'
+                  }`}
+                >
+                  <div
+                    style={{ backgroundColor: goal.tint }}
+                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[2px] border border-[#E5E0D6] p-1.5"
+                  >
+                    <ProductVisual
+                      src={goal.image}
+                      alt={goal.title}
+                      label={goal.title}
+                      className="h-full w-full"
+                      imageClassName="group-hover:scale-[1.06]"
                     />
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-[#5E5B56]">{cat.sub}</p>
-                </div>
-              </button>
-            </Reveal>
-          ))}
+
+                  <div className="min-w-0 flex-1">
+                    <p className="inline-flex items-center gap-1.5 font-display text-base font-bold leading-tight text-[#171615]">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: goal.dot }}
+                        aria-hidden="true"
+                      />
+                      <span>{goal.title}</span>
+                    </p>
+                    <p className="mt-1 text-[13px] leading-snug text-[#5B564F]">
+                      {goal.subtitle}
+                    </p>
+                  </div>
+
+                  <ArrowUpRight
+                    className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                      isActive ? 'text-[#9E1F28]' : 'text-[#6B655D] group-hover:text-[#9E1F28]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>

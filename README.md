@@ -1,31 +1,26 @@
-<div align="center">
-  <img src="public/og-image.jpg" alt="KINETIX Pro Premium — Suplementos Originales en RD" width="100%" />
+# KINETIX Pro — Suplementación Deportiva Original RD
 
-  <br />
-  <br />
+Tienda e-commerce **nivel Pro Premium (\$5,000)** diseñada bajo dirección urbana editorial en **Concreto Piedra (`#F5F3EF`) & Carmesí Oxblood (`#9E1F28`)** con armonización cromática adaptada a los envases reales del catálogo.
 
-  <img src="https://img.shields.io/badge/TIER-Pro_Premium_%245%2C000-EA580C?style=for-the-badge&labelColor=141414" alt="Tier Pro Premium" />
-  <img src="https://img.shields.io/badge/React-19-141414?style=for-the-badge&logo=react&logoColor=EA580C" alt="React 19" />
-  <img src="https://img.shields.io/badge/TypeScript-5.8-141414?style=for-the-badge&logo=typescript&logoColor=EA580C" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-4-141414?style=for-the-badge&logo=tailwindcss&logoColor=EA580C" alt="Tailwind CSS 4" />
-</div>
+![KINETIX Pro Open Graph Preview](./public/og-image.jpg)
 
----
+## Dirección de Diseño & Diferenciación
+- **Paleta calibrada (WCAG AA+ / AAA):** 90% neutros arquitectónicos (`#F5F3EF`, `#E9E5DD`, `#FFFFFF`, tinta `#171615`) + un único acento disciplinado en **Carmesí Oxblood (`#9E1F28`, contraste 7.4:1)** + banda de contraste en **Grafito Profundo (`#181617`)**.
+- **Hero Lookbook Interactivo (único de versión Pro):** Vitrina de entrada con selector de 4 categorías (`Creatina`, `Proteína`, `Pre-entreno`, `Recuperación`) que actualiza suavemente el envase protagonista, el matiz sutil de piedra armonizado con la etiqueta real del producto y el botón de compra rápida.
+- **Armonización con el catálogo:** Cada uno de los 12 productos multi-marca reales (Optimum Nutrition, Dymatize, MuscleTech, Isopure, Ghost, Cellucor C4, NOW Foods, Nordic Naturals) cuenta con un matiz sutil derivado de su empaque real (`src/utils/productColors.ts`) sin saturar ni competir con el producto.
+- **Integraciones de conversión nivel medio:**
+  - Selector por objetivo conectado al catálogo y al combo recomendado.
+  - Buscador en vivo + ordenamiento (`Destacados`, `Menor precio`, `Mayor precio`) + modal de Ficha Técnica.
+  - 3 Combos listos con descuento directo (`−10%` / `−15%`) y envío gratis incluido.
+  - **Calculadora interactiva de envío RD por zona** sincronizada en tiempo real con la bolsa y el mensaje prellenado de WhatsApp.
+- **Motion 60 FPS (`transform` / `opacity` / `clip-path`):** entrada coreografiada sin pantalla bloqueante, barra de progreso por scroll en el navbar, reveal escalonado (`IntersectionObserver`), parallax lateral sutil en watermarks y respeto total a `prefers-reduced-motion`.
 
-## KINETIX Pro Premium — Tienda Multi-Marca de Suplementos (RD)
+## Stack
+React 19 · TypeScript 5 · Vite 6 · Tailwind CSS 4 · Lucide Icons · Vercel (`CSP`, `HSTS`, `COOP`).
 
-Versión **Pro Premium (\$5,000)** en estética **Concreto Claro `#F4F3EF` + Carbón `#141414` + Naranja Energía `#EA580C`** con arquitectura Editorial Split 50/50, buscador en vivo, 3 combos listos y checkout directo para República Dominicana.
-
-### Funcionalidades
-- **Hero Split 50/50** con compra rápida de *ON Micronized Creatine* e indicadores de confianza RD.
-- **Categorías rápidas + Buscador en vivo** sobre 12 suplementos originales (*Optimum Nutrition, MuscleTech, Dymatize, Isopure, Ghost, Cellucor C4, NOW, Nordic Naturals*).
-- **3 Combos listos (−10 % y −15 %)** en banda oscura de contraste.
-- **Bolsa lateral & Checkout RD** con envío gratis desde `RD$3,500`, pago contra entrega/transferencia y confirmación a WhatsApp.
-
-### Desarrollo Local
+## Desarrollo local
 ```bash
 npm install
-npm run dev      # http://localhost:3001
-npm run lint     # tsc --noEmit
+npm run dev
 npm run build
 ```

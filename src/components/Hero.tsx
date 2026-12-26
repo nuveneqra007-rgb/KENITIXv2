@@ -1,137 +1,281 @@
-import { ArrowRight, Check, ShieldCheck, Truck, Wallet } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, Check, Plus, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import type { Product, ProductVariant } from '../types/store';
 import { formatDop } from '../utils/format';
+import { getProductColor } from '../utils/productColors';
 import { ProductVisual } from './ProductVisual';
+import { useHorizontalParallax } from './Reveal';
 
 interface HeroProps {
-  flagshipProduct: Product;
+  products: Product[];
   onAddToCart: (product: Product, variant: ProductVariant, flavor: string) => void;
 }
 
-const TRUST_PILLARS = [
-  { icon: ShieldCheck, label: '100% Originales USA' },
-  { icon: Truck, label: 'Envío 24–48 h RD' },
-  { icon: Wallet, label: 'Pago contra entrega' },
-] as const;
+const SHOWCASE_IDS = [
+  { id: 'on-micronized-creatine', shortTab: 'Creatina' },
+  { id: 'on-gold-standard-whey', shortTab: 'Proteína' },
+  { id: 'ghost-legend-v4', shortTab: 'Pre-entreno' },
+  { id: 'now-magnesium-glycinate', shortTab: 'Recuperación' },
+];
 
-export function Hero({ flagshipProduct, onAddToCart }: HeroProps) {
-  const defaultVariant = flagshipProduct.variants[0]!;
-  const [justAdded, setJustAdded] = useState(false);
+export function Hero({ products, onAddToCart }: HeroProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [hasSwapped, setHasSwapped] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const watermarkShift = useHorizontalParallax(0.055);
+
+  const showcaseItems = useMemo(() => {
+    return SHOWCASE_IDS.map((slot) => {
+      const product = products.find((p) => p.id === slot.id);
+      if (!product) return null;
+      return {
+        shortTab: slot.shortTab,
+        product,
+        color: getProductColor(product.id),
+      };
+    }).filter(
+      (
+        item
+      ): item is {
+        shortTab: string;
+        product: Product;
+        color: ReturnType<typeof getProductColor>;
+      } => item !== null
+    );
+  }, [products]);
+
+  const current = showcaseItems[activeIndex] ?? showcaseItems[0]!;
+  const activeProduct = current.product;
+  const activeColor = current.color;
+  const primaryVariant = activeProduct.variants[0]!;
+  const primaryFlavor = activeProduct.flavors[0] ?? 'Sin Sabor';
+  const isAdded = addedId === activeProduct.id;
+
+  const handleSelectShowcase = (idx: number) => {
+    if (idx === activeIndex) return;
+    setHasSwapped(true);
+    setActiveIndex(idx);
+  };
 
   const handleQuickAdd = () => {
-    onAddToCart(flagshipProduct, defaultVariant, flagshipProduct.flavors[0] ?? 'Sin Sabor');
-    setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1400);
+    onAddToCart(activeProduct, primaryVariant, primaryFlavor);
+    setAddedId(activeProduct.id);
+    window.setTimeout(() => {
+      setAddedId((prev) => (prev === activeProduct.id ? null : prev));
+    }, 1100);
   };
 
   return (
-    <section id="inicio" className="border-b border-[#E3DFD6] bg-[#F4F3EF] text-[#141414]">
-      <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Editorial Split Column */}
-          <div className="kx-hero-rise lg:col-span-6">
-            <span className="inline-flex items-center rounded-full bg-[#E9E6DF] px-3.5 py-1 font-mono text-[11px] font-bold tracking-[0.08em] text-[#EA580C] uppercase">
-              Originales sellados en RD
-            </span>
+    <section id="top" data-enter className="border-b border-[#DDD8CE] bg-[#F5F3EF]">
+      <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
+        <div className="grid grid-cols-1 items-stretch gap-8 lg:min-h-[672px] lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Editorial Urban Statement */}
+          <div className="flex flex-col justify-between lg:col-span-6 lg:py-4">
+            <div className="my-auto">
+              <h1 className="font-display text-[clamp(2.35rem,4.05vw,3.85rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-[#171615]">
+                <span className="kx-mask-line">
+                  <span className="kx-clip-enter" style={{ animationDelay: '40ms' }}>
+                    Suplementos reales.
+                  </span>
+                </span>
+                <span className="kx-mask-line">
+                  <span
+                    className="kx-clip-enter text-[#68625A]"
+                    style={{ animationDelay: '130ms' }}
+                  >
+                    Listos en 24h RD.
+                  </span>
+                </span>
+              </h1>
 
-            <h1 className="kx-display mt-5 text-[clamp(2.55rem,5.2vw,4.25rem)] text-[#141414]">
-              Suplementos <span className="text-[#EA580C]">reales,</span>
-              <br />
-              sin rodeos.
-            </h1>
-
-            <p className="mt-5 max-w-[44ch] text-[15.5px] leading-[1.6] text-[#5E5B56] sm:text-[17px]">
-              Creatinas monohidratadas, proteínas whey, pre-entrenos y recuperación de las mejores
-              marcas con despacho rápido en toda República Dominicana.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <a
-                href="#catalogo"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#EA580C] px-7 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#C2410C] active:scale-[0.97]"
+              <p
+                className="kx-fade-enter mt-5 max-w-[44ch] text-base leading-relaxed text-[#4D4842] sm:text-[17px]"
+                style={{ animationDelay: '220ms' }}
               >
-                <span>Ver catálogo</span>
-                <ArrowRight
-                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </a>
+                Creatinas monohidratadas, proteínas whey, pre-entrenos y recuperación de marcas
+                originales selladas de fábrica. Despacho rápido y pago contra entrega en toda
+                República Dominicana.
+              </p>
 
-              <a
-                href="#combos"
-                className="inline-flex h-12 items-center justify-center rounded-full border border-[#141414] bg-white px-6 text-sm font-semibold text-[#141414] transition-[background-color,color,transform] duration-150 hover:bg-[#141414] hover:text-white active:scale-[0.97]"
+              <div
+                className="kx-fade-enter mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
+                style={{ animationDelay: '300ms' }}
               >
-                Ver combos −15%
-              </a>
+                <a
+                  href="#catalogo"
+                  className="group inline-flex h-12 items-center justify-center gap-2.5 rounded-[3px] bg-[#9E1F28] px-6 text-[15px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#7E171F] active:scale-[0.97]"
+                >
+                  <span>Explorar catálogo</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </a>
+
+                <a
+                  href="#combos"
+                  className="inline-flex h-12 items-center justify-center rounded-[3px] border border-[#171615]/25 bg-transparent px-6 text-[15px] font-semibold text-[#171615] transition-[border-color,background-color,transform] duration-150 hover:border-[#171615] hover:bg-white/70 active:scale-[0.97]"
+                >
+                  Ver combos −15%
+                </a>
+              </div>
             </div>
 
-            {/* Clean Inline Trust Row */}
-            <ul className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-[#E3DFD6] pt-5 text-xs font-medium text-[#5E5B56]">
-              {TRUST_PILLARS.map(({ icon: Icon, label }) => (
-                <li key={label} className="inline-flex items-center gap-1.5">
-                  <Icon className="h-4 w-4 text-[#EA580C]" aria-hidden="true" />
-                  <span>{label}</span>
-                </li>
-              ))}
-            </ul>
+            {/* Grounded Trust Strip separated by animated architectural rule */}
+            <div className="mt-10 pt-4 lg:mt-12">
+              <div
+                aria-hidden="true"
+                className="kx-rule-enter mb-5 h-px w-full bg-[#D5CFC4]"
+                style={{ animationDelay: '360ms' }}
+              />
+              <div
+                className="kx-fade-enter flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm font-medium text-[#4D4842]"
+                style={{ animationDelay: '410ms' }}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
+                  Originales sellados USA
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <Truck className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
+                  Envío 24–48 h todo RD
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <Wallet className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
+                  Contra entrega
+                </span>
+              </div>
+            </div>
           </div>
 
-          {/* Right Warm Stone Product Pedestal */}
-          <div className="lg:col-span-6">
-            <div className="relative overflow-hidden rounded-3xl border border-[#DDD9D0] bg-[#E9E6DF] p-6 sm:p-8">
-              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                <span className="rounded-full bg-[#141414] px-3 py-1 font-bold text-white uppercase">
-                  Más vendida
-                </span>
-                <span className="font-semibold text-[#5E5B56] uppercase">
-                  5 g · Micronizada
-                </span>
-              </div>
+          {/* Right Column: Framed Interactive Urban Lookbook Pedestal (Equal Content Edges) */}
+          <div
+            style={{ backgroundColor: activeColor.tint }}
+            className="relative flex flex-col justify-between overflow-hidden rounded-[4px] border border-[#DDD8CE] p-5 transition-colors duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:p-7 lg:col-span-6"
+          >
+            {/* Subtle scroll-parallaxed architectural backdrop */}
+            <span
+              aria-hidden="true"
+              style={{ transform: `translate3d(${-watermarkShift}px, 0, 0)` }}
+              className="pointer-events-none absolute top-[43%] left-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[clamp(5.8rem,12vw,9.6rem)] font-black tracking-[-0.04em] text-[#171615]/[0.05] select-none will-change-transform"
+            >
+              KINETIX
+            </span>
 
-              <div className="my-5 flex items-center justify-center">
-                <ProductVisual
-                  src={flagshipProduct.image}
-                  alt={flagshipProduct.name}
-                  label={flagshipProduct.name}
-                  priority
-                  className="aspect-square w-full max-w-[330px] bg-transparent p-2"
+            {/* Top Live Bottle Spec Bar */}
+            <div className="relative z-10 flex items-center justify-between text-[13px] font-medium">
+              <span className="inline-flex items-center gap-2 text-[#171615]">
+                <span
+                  className="h-2.5 w-2.5 rounded-full transition-colors duration-300"
+                  style={{ backgroundColor: activeColor.dot }}
+                  aria-hidden="true"
                 />
-              </div>
+                <span>{activeProduct.category}</span>
+              </span>
+              <span className="font-mono text-xs text-[#5B564F]">{activeProduct.puritySpec}</span>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E3DFD6] bg-white p-4 shadow-2xs">
+            {/* Dominant Anchor Product Cutout */}
+            <div
+              key={activeProduct.id}
+              className={`group relative z-10 my-5 flex flex-1 items-center justify-center sm:my-6 ${
+                hasSwapped ? 'kx-stage-swap' : ''
+              }`}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-1 h-7 w-48 rounded-full bg-[#171615]/14 blur-xl"
+              />
+              <ProductVisual
+                src={activeProduct.image}
+                alt={activeProduct.name}
+                label={activeProduct.name}
+                sizeLabel={primaryVariant.sizeLabel}
+                priority
+                className="h-[240px] w-[240px] sm:h-[290px] sm:w-[290px] lg:h-[315px] lg:w-[315px]"
+                imageClassName="drop-shadow-[0_18px_22px_rgba(23,22,21,0.18)] group-hover:scale-[1.03]"
+              />
+            </div>
+
+            {/* Grounded Action Plate + 4-Bottle Urban Swatch Switcher */}
+            <div className="relative z-10 space-y-2.5">
+              <div className="flex flex-col gap-3 rounded-[3px] border border-[#D8D3C9] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[#141414]">
-                    {flagshipProduct.name}
+                  <p className="font-display text-[15px] font-bold leading-snug text-[#171615]">
+                    {activeProduct.name}
                   </p>
-                  <p className="font-mono text-xs text-[#5E5B56]">
-                    {defaultVariant.sizeLabel} · {defaultVariant.servings} servicios
+                  <p className="mt-0.5 font-mono text-xs text-[#5B564F]">
+                    {primaryVariant.sizeLabel} · {primaryVariant.servings} servicios · {primaryFlavor}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-lg font-bold tabular-nums text-[#EA580C]">
-                    {formatDop(defaultVariant.priceDop)}
+                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                  <span
+                    style={{ color: activeColor.text }}
+                    className="font-mono text-lg font-semibold tabular-nums transition-colors duration-300"
+                  >
+                    {formatDop(primaryVariant.priceDop)}
                   </span>
+
                   <button
                     type="button"
                     onClick={handleQuickAdd}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all active:scale-[0.96] ${
-                      justAdded
-                        ? 'bg-[#EA580C] text-white'
-                        : 'bg-[#141414] text-white hover:bg-[#EA580C]'
+                    className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[3px] px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 active:scale-[0.97] ${
+                      isAdded ? 'bg-[#9E1F28]' : 'bg-[#171615] hover:bg-[#9E1F28]'
                     }`}
                   >
-                    {justAdded ? (
+                    {isAdded ? (
                       <>
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Añadida</span>
+                        <Check className="h-4 w-4" aria-hidden="true" />
+                        <span>Agregado</span>
                       </>
                     ) : (
-                      <span>+ Agregar</span>
+                      <>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        <span>Agregar</span>
+                      </>
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* 4-Bottle Urban Packaging Swatch Bar */}
+              <div
+                role="tablist"
+                aria-label="Cambiar producto destacado"
+                className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+              >
+                {showcaseItems.map((slot, idx) => {
+                  const isSelected = idx === activeIndex;
+                  return (
+                    <button
+                      key={slot.product.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => handleSelectShowcase(idx)}
+                      className={`relative flex h-10 items-center justify-center gap-2 rounded-[3px] border px-2.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${
+                        isSelected
+                          ? 'border-[#171615] bg-white text-[#171615]'
+                          : 'border-[#D5CFC4]/90 bg-white/65 text-[#5B564F] hover:bg-white hover:text-[#171615]'
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: slot.color.dot }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{slot.shortTab}</span>
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-0 bottom-0 left-0 h-[2px]"
+                          style={{ backgroundColor: slot.color.dot }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
