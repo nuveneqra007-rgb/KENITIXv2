@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BrandRibbon } from './components/BrandRibbon';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogSection } from './components/CatalogSection';
-import { CategoryStrip } from './components/CategoryStrip';
 import { CombosSection } from './components/CombosSection';
 import { FaqAndShipping } from './components/FaqAndShipping';
 import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
 import { Navbar } from './components/Navbar';
 import { FAQ_ITEMS, PRODUCTS } from './data/products';
-import type {
-  CartItem,
-  CatalogFilter,
-  Product,
-  ProductVariant,
-  ShippingZoneId,
-} from './types/store';
+import type { CartItem, CatalogFilter, Product, ProductVariant } from './types/store';
 
 const CART_STORAGE_KEY = 'kinetix_pro_cart_v2';
 
@@ -42,8 +36,6 @@ export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>(loadInitialCart);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('Todos');
-  const [highlightedComboId, setHighlightedComboId] = useState<string | null>(null);
-  const [selectedZoneId, setSelectedZoneId] = useState<ShippingZoneId>('sdq');
 
   useEffect(() => {
     try {
@@ -55,11 +47,6 @@ export default function App() {
 
   const totalCartCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
-    [cartItems]
-  );
-
-  const cartSubtotalDop = useMemo(
-    () => cartItems.reduce((sum, item) => sum + item.unitPriceDop * item.quantity, 0),
     [cartItems]
   );
 
@@ -121,12 +108,6 @@ export default function App() {
     );
   };
 
-  const handleSelectGoal = (filter: CatalogFilter, recommendedComboId: string) => {
-    setCatalogFilter(filter);
-    setHighlightedComboId(recommendedComboId);
-    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const handleUpdateQuantity = (key: string, delta: number) => {
     setCartItems((prev) =>
       prev
@@ -153,10 +134,7 @@ export default function App() {
       <main id="contenido-principal">
         <Hero products={PRODUCTS} onAddToCart={handleAddSingle} />
 
-        <CategoryStrip
-          activeFilter={catalogFilter}
-          onSelectGoal={handleSelectGoal}
-        />
+        <BrandRibbon />
 
         <CatalogSection
           products={PRODUCTS}
@@ -165,18 +143,9 @@ export default function App() {
           onAddToCart={handleAddSingle}
         />
 
-        <CombosSection
-          products={PRODUCTS}
-          highlightedComboId={highlightedComboId}
-          onAddCombo={handleAddCombo}
-        />
+        <CombosSection products={PRODUCTS} onAddCombo={handleAddCombo} />
 
-        <FaqAndShipping
-          faqItems={FAQ_ITEMS}
-          selectedZoneId={selectedZoneId}
-          onSelectZone={setSelectedZoneId}
-          cartSubtotalDop={cartSubtotalDop}
-        />
+        <FaqAndShipping faqItems={FAQ_ITEMS} />
       </main>
 
       <Footer />
@@ -184,8 +153,6 @@ export default function App() {
       <CartDrawer
         isOpen={isCartOpen}
         items={cartItems}
-        selectedZoneId={selectedZoneId}
-        onSelectZone={setSelectedZoneId}
         onClose={() => setIsCartOpen(false)}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}

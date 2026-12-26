@@ -1,283 +1,425 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, Check, Plus, ShieldCheck, Truck, Wallet } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Plus } from 'lucide-react';
+import { useScrollVar } from '../hooks/useScrollMotion';
 import type { Product, ProductVariant } from '../types/store';
 import { formatDop } from '../utils/format';
 import { getProductColor } from '../utils/productColors';
 import { ProductVisual } from './ProductVisual';
-import { useHorizontalParallax } from './Reveal';
 
 interface HeroProps {
   products: Product[];
   onAddToCart: (product: Product, variant: ProductVariant, flavor: string) => void;
 }
 
-const SHOWCASE_IDS = [
-  { id: 'on-micronized-creatine', shortTab: 'Creatina' },
-  { id: 'on-gold-standard-whey', shortTab: 'Proteína' },
-  { id: 'ghost-legend-v4', shortTab: 'Pre-entreno' },
-  { id: 'now-magnesium-glycinate', shortTab: 'Recuperación' },
+interface CreatineDeckSlot {
+  id: string;
+  backdropWord: string;
+  deckTitle: string;
+  flavorTag: string;
+  highlight: string;
+}
+
+const CREATINE_DECK: CreatineDeckSlot[] = [
+  {
+    id: 'on-micronized-creatine',
+    backdropWord: 'MICRONIZADA',
+    deckTitle: 'Creatina Micronizada',
+    flavorTag: 'Sin sabor',
+    highlight: '5 g creatina pura · disolución rápida',
+  },
+  {
+    id: 'dymatize-creatine-creapure',
+    backdropWord: 'CREAPURE®',
+    deckTitle: 'Creatina Creapure®',
+    flavorTag: 'Sin sabor · Alemana',
+    highlight: '100% pureza alemana · 88 servicios',
+  },
+  {
+    id: 'muscletech-platinum-creatine',
+    backdropWord: 'PLATINUM',
+    deckTitle: 'Creatina Platinum',
+    flavorTag: 'Sin sabor · Ultra pura',
+    highlight: '5 g por scoop · cero rellenos',
+  },
+  {
+    id: 'on-gold-standard-pre',
+    backdropWord: 'CON SABOR',
+    deckTitle: 'Creatina + Pre-entreno',
+    flavorTag: 'Con sabor · 3 opciones',
+    highlight: '3 g creatina + 175 mg cafeína natural',
+  },
 ];
 
 export function Hero({ products, onAddToCart }: HeroProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
   const [hasSwapped, setHasSwapped] = useState(false);
-  const [addedId, setAddedId] = useState<string | null>(null);
-  const watermarkShift = useHorizontalParallax(0.055);
+  const [addedKey, setAddedKey] = useState<string | null>(null);
 
-  const showcaseItems = useMemo(() => {
-    return SHOWCASE_IDS.map((slot) => {
+  // Scroll-coupled depth for Hero (0 when at top -> 1 when scrolled past hero)
+  useScrollVar(sectionRef, { start: 0, end: -0.85, varName: '--p', reducedValue: 0 });
+
+  const deckItems = useMemo(() => {
+    return CREATINE_DECK.map((slot) => {
       const product = products.find((p) => p.id === slot.id);
       if (!product) return null;
       return {
-        shortTab: slot.shortTab,
+        ...slot,
         product,
         color: getProductColor(product.id),
       };
     }).filter(
       (
         item
-      ): item is {
-        shortTab: string;
+      ): item is CreatineDeckSlot & {
         product: Product;
         color: ReturnType<typeof getProductColor>;
       } => item !== null
     );
   }, [products]);
 
-  const current = showcaseItems[activeIndex] ?? showcaseItems[0]!;
-  const activeProduct = current.product;
-  const activeColor = current.color;
-  const primaryVariant = activeProduct.variants[0]!;
-  const primaryFlavor = activeProduct.flavors[0] ?? 'Sin Sabor';
-  const isAdded = addedId === activeProduct.id;
+  const [selectedVariantBySlot, setSelectedVariantBySlot] = useState<Record<string, string>>(() =>
+    Object.fromEntries(deckItems.map((item) => [item.id, item.product.variants[0]!.id]))
+  );
+  const [selectedFlavorBySlot, setSelectedFlavorBySlot] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      deckItems.map((item) => [item.id, item.product.flavors[0] ?? 'Sin Sabor'])
+    )
+  );
 
-  const handleSelectShowcase = (idx: number) => {
-    if (idx === activeIndex) return;
+  const activeItem = deckItems[activeIdx] ?? deckItems[0]!;
+  const activeVariant =
+    activeItem.product.variants.find((v) => v.id === selectedVariantBySlot[activeItem.id]) ??
+    activeItem.product.variants[0]!;
+  const activeFlavor =
+    selectedFlavorBySlot[activeItem.id] ?? activeItem.product.flavors[0] ?? 'Sin Sabor';
+
+  const handleOpenSlot = (idx: number) => {
+    if (idx === activeIdx) return;
     setHasSwapped(true);
-    setActiveIndex(idx);
+    setActiveIdx(idx);
   };
 
-  const handleQuickAdd = () => {
-    onAddToCart(activeProduct, primaryVariant, primaryFlavor);
-    setAddedId(activeProduct.id);
+  const handleQuickAdd = (
+    product: Product,
+    variant: ProductVariant,
+    flavor: string,
+    slotId: string
+  ) => {
+    onAddToCart(product, variant, flavor);
+    setAddedKey(slotId);
     window.setTimeout(() => {
-      setAddedId((prev) => (prev === activeProduct.id ? null : prev));
-    }, 1100);
+      setAddedKey((curr) => (curr === slotId ? null : curr));
+    }, 1000);
   };
 
   return (
-    <section id="top" data-enter className="border-b border-[#DDD8CE] bg-[#F5F3EF]">
-      <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-        <div className="grid grid-cols-1 items-stretch gap-8 lg:min-h-[672px] lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Editorial Urban Statement */}
-          <div className="flex flex-col justify-between lg:col-span-6 lg:py-4">
-            <div className="my-auto">
-              <h1 className="font-display text-[clamp(2.35rem,4.05vw,3.85rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-[#171615]">
-                <span className="kx-mask-line">
-                  <span className="kx-clip-enter" style={{ animationDelay: '40ms' }}>
-                    Suplementos reales.
-                  </span>
-                </span>
-                <span className="kx-mask-line">
-                  <span
-                    className="kx-clip-enter text-[#68625A]"
-                    style={{ animationDelay: '130ms' }}
-                  >
-                    Listos en 24h RD.
-                  </span>
-                </span>
-              </h1>
-
-              <p
-                className="kx-fade-enter mt-5 max-w-[44ch] text-base leading-relaxed text-[#4D4842] sm:text-[17px]"
-                style={{ animationDelay: '220ms' }}
-              >
-                Creatinas monohidratadas, proteínas whey, pre-entrenos y recuperación de marcas
-                originales selladas de fábrica. Despacho rápido y pago contra entrega en toda
-                República Dominicana.
-              </p>
-
-              <div
-                className="kx-fade-enter mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
-                style={{ animationDelay: '300ms' }}
-              >
-                <a
-                  href="#catalogo"
-                  className="group inline-flex h-12 items-center justify-center gap-2.5 rounded-[3px] bg-[#9E1F28] px-6 text-[15px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#7E171F] active:scale-[0.97]"
-                >
-                  <span>Explorar catálogo</span>
-                  <ArrowRight
-                    className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
-                </a>
-
-                <a
-                  href="#combos"
-                  className="inline-flex h-12 items-center justify-center rounded-[3px] border border-[#171615]/25 bg-transparent px-6 text-[15px] font-semibold text-[#171615] transition-[border-color,background-color,transform] duration-150 hover:border-[#171615] hover:bg-white/70 active:scale-[0.97]"
-                >
-                  Ver combos −15%
-                </a>
-              </div>
-            </div>
-
-            {/* Grounded Trust Strip separated by animated architectural rule */}
-            <div className="mt-10 pt-4 lg:mt-12">
-              <div
-                aria-hidden="true"
-                className="kx-rule-enter mb-5 h-px w-full bg-[#D5CFC4]"
-                style={{ animationDelay: '360ms' }}
-              />
-              <div
-                className="kx-fade-enter flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm font-medium text-[#4D4842]"
-                style={{ animationDelay: '410ms' }}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
-                  Originales sellados USA
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
-                  Envío 24–48 h todo RD
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <Wallet className="h-4 w-4 text-[#9E1F28]" aria-hidden="true" />
-                  Contra entrega
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Framed Interactive Urban Lookbook Pedestal (Equal Content Edges) */}
-          <div
-            style={{ backgroundColor: activeColor.tint }}
-            className="relative flex flex-col justify-between overflow-hidden rounded-[4px] border border-[#DDD8CE] p-5 transition-colors duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] sm:p-7 lg:col-span-6"
-          >
-            {/* Subtle scroll-parallaxed architectural backdrop */}
-            <span
-              aria-hidden="true"
-              style={{ transform: `translate3d(${-watermarkShift}px, 0, 0)` }}
-              className="pointer-events-none absolute top-[43%] left-1/2 -translate-x-1/2 -translate-y-1/2 font-display text-[clamp(5.8rem,12vw,9.6rem)] font-black tracking-[-0.04em] text-[#171615]/[0.05] select-none will-change-transform"
-            >
-              KINETIX
+    <section
+      id="top"
+      ref={sectionRef}
+      data-enter
+      className="border-b border-[#DDD8CE] bg-[#F5F3EF]"
+    >
+      <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-10 lg:px-8 lg:pt-8 lg:pb-10">
+        {/* Lean Urban Header Bar — Zero bloated copy or footer logistics */}
+        <div className="flex flex-col justify-between gap-4 pb-6 lg:flex-row lg:items-end">
+          <h1 className="font-display text-[clamp(2rem,3.4vw,3.15rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-[#171615]">
+            <span className="kx-mask-line">
+              <span className="kx-clip-enter" style={{ animationDelay: '30ms' }}>
+                Creatinas reales.{' '}
+                <span className="text-[#68625A]">Fuerza sin relleno.</span>
+              </span>
             </span>
+          </h1>
 
-            {/* Top Live Bottle Spec Bar */}
-            <div className="relative z-10 flex items-center justify-between text-[13px] font-medium">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <a
+              href="#catalogo"
+              className="group inline-flex h-11 items-center justify-center gap-2 rounded-[3px] bg-[#9E1F28] px-5 text-sm font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#7E171F] active:scale-[0.97]"
+            >
+              <span>Ver catálogo</span>
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </a>
+            <a
+              href="#combos"
+              className="inline-flex h-11 items-center justify-center rounded-[3px] border border-[#171615]/25 px-4 text-sm font-semibold text-[#171615] transition-[border-color,background-color,transform] duration-150 hover:border-[#171615] hover:bg-white active:scale-[0.97]"
+            >
+              Combos −15%
+            </a>
+          </div>
+        </div>
+
+        {/* Interactive Creatine Architectural Showcase + Expanding Accordion Deck */}
+        <div className="overflow-hidden rounded-[4px] border border-[#DDD8CE] bg-white">
+          {/* Upper Backdrop Stage — Responds to Active Formula AND Scroll Depth */}
+          <div
+            style={{ backgroundColor: activeItem.color.tint }}
+            className="relative flex min-h-[320px] flex-col justify-between overflow-hidden px-5 py-5 transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:min-h-[355px] sm:px-8 sm:py-6 lg:min-h-[372px]"
+          >
+            {/* Subtle architectural ring linked to scroll */}
+            <div
+              aria-hidden="true"
+              className="kx-hero-depth-ring pointer-events-none absolute top-1/2 left-1/2 h-[310px] w-[310px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#171615]/[0.07] sm:h-[390px] sm:w-[390px]"
+            />
+
+            {/* Giant Kinetic Formula Typography Backdrop (scroll-linked + swaps smoothly) */}
+            <div
+              aria-hidden="true"
+              className="kx-hero-depth-word pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden select-none"
+            >
+              <span
+                key={activeItem.backdropWord}
+                className={`font-display text-[clamp(4.4rem,13.5vw,10.8rem)] font-black tracking-[-0.045em] whitespace-nowrap text-[#171615]/[0.055] ${
+                  hasSwapped ? 'kx-word-glide' : ''
+                }`}
+              >
+                {activeItem.backdropWord}
+              </span>
+            </div>
+
+            {/* Minimal Top Stage Corner Specs */}
+            <div className="relative z-10 flex items-center justify-between gap-4 text-[13px] font-medium">
               <span className="inline-flex items-center gap-2 text-[#171615]">
                 <span
                   className="h-2.5 w-2.5 rounded-full transition-colors duration-300"
-                  style={{ backgroundColor: activeColor.dot }}
+                  style={{ backgroundColor: activeItem.color.dot }}
                   aria-hidden="true"
                 />
-                <span>{activeProduct.category}</span>
+                <span>{activeItem.deckTitle}</span>
+                <span className="hidden text-[#6B655D] sm:inline">· {activeItem.flavorTag}</span>
               </span>
-              <span className="font-mono text-xs text-[#5B564F]">{activeProduct.puritySpec}</span>
+
+              <span className="font-mono text-xs tabular-nums text-[#5B564F]">
+                {activeVariant.sizeLabel} · {activeVariant.servings} serv
+              </span>
             </div>
 
-            {/* Dominant Anchor Product Cutout */}
-            <div
-              key={activeProduct.id}
-              className={`group relative z-10 my-5 flex flex-1 items-center justify-center sm:my-6 ${
-                hasSwapped ? 'kx-stage-swap' : ''
-              }`}
-            >
+            {/* Dominant Real Creatine Jar — Scroll-Parallax Depth + Morph Transition */}
+            <div className="kx-hero-depth-bottle relative z-10 my-4 flex flex-1 items-center justify-center">
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-1 h-7 w-48 rounded-full bg-[#171615]/14 blur-xl"
-              />
-              <ProductVisual
-                src={activeProduct.image}
-                alt={activeProduct.name}
-                label={activeProduct.name}
-                sizeLabel={primaryVariant.sizeLabel}
-                priority
-                className="h-[240px] w-[240px] sm:h-[290px] sm:w-[290px] lg:h-[315px] lg:w-[315px]"
-                imageClassName="drop-shadow-[0_18px_22px_rgba(23,22,21,0.18)] group-hover:scale-[1.03]"
-              />
-            </div>
-
-            {/* Grounded Action Plate + 4-Bottle Urban Swatch Switcher */}
-            <div className="relative z-10 space-y-2.5">
-              <div className="flex flex-col gap-3 rounded-[3px] border border-[#D8D3C9] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-                <div className="min-w-0">
-                  <p className="font-display text-[15px] font-bold leading-snug text-[#171615]">
-                    {activeProduct.name}
-                  </p>
-                  <p className="mt-0.5 font-mono text-xs text-[#5B564F]">
-                    {primaryVariant.sizeLabel} · {primaryVariant.servings} servicios · {primaryFlavor}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
-                  <span
-                    style={{ color: activeColor.text }}
-                    className="font-mono text-lg font-semibold tabular-nums transition-colors duration-300"
-                  >
-                    {formatDop(primaryVariant.priceDop)}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={handleQuickAdd}
-                    className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[3px] px-4 text-sm font-semibold text-white transition-[background-color,transform] duration-150 active:scale-[0.97] ${
-                      isAdded ? 'bg-[#9E1F28]' : 'bg-[#171615] hover:bg-[#9E1F28]'
-                    }`}
-                  >
-                    {isAdded ? (
-                      <>
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                        <span>Agregado</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        <span>Agregar</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* 4-Bottle Urban Packaging Swatch Bar */}
-              <div
-                role="tablist"
-                aria-label="Cambiar producto destacado"
-                className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+                key={activeItem.product.id}
+                className={`group relative flex items-center justify-center ${
+                  hasSwapped ? 'kx-bottle-morph' : ''
+                }`}
               >
-                {showcaseItems.map((slot, idx) => {
-                  const isSelected = idx === activeIndex;
-                  return (
-                    <button
-                      key={slot.product.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      onClick={() => handleSelectShowcase(idx)}
-                      className={`relative flex h-10 items-center justify-center gap-2 rounded-[3px] border px-2.5 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] ${
-                        isSelected
-                          ? 'border-[#171615] bg-white text-[#171615]'
-                          : 'border-[#D5CFC4]/90 bg-white/65 text-[#5B564F] hover:bg-white hover:text-[#171615]'
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: slot.color.dot }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{slot.shortTab}</span>
-                      {isSelected && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute right-0 bottom-0 left-0 h-[2px]"
-                          style={{ backgroundColor: slot.color.dot }}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -bottom-2 h-7 w-48 rounded-full bg-[#171615]/16 blur-xl"
+                />
+                <ProductVisual
+                  src={activeItem.product.image}
+                  alt={activeItem.product.name}
+                  label={activeItem.product.name}
+                  sizeLabel={activeVariant.sizeLabel}
+                  priority
+                  className="h-[225px] w-[225px] sm:h-[275px] sm:w-[275px] lg:h-[300px] lg:w-[300px]"
+                  imageClassName="drop-shadow-[0_20px_24px_rgba(23,22,21,0.18)] group-hover:scale-[1.03]"
+                />
               </div>
             </div>
+
+            {/* Minimal Bottom Stage Price & Quick-Add (keeps stage crisp and uncluttered) */}
+            <div className="relative z-10 flex items-center justify-between gap-4 text-sm">
+              <span className="hidden font-display font-bold text-[#171615] sm:inline">
+                {activeItem.product.name}
+              </span>
+              <span className="font-mono text-xs text-[#5B564F] sm:hidden">
+                {activeFlavor}
+              </span>
+
+              <span
+                style={{ color: activeItem.color.text }}
+                className="font-mono text-base font-semibold tabular-nums"
+              >
+                {formatDop(activeVariant.priceDop)}
+              </span>
+            </div>
+          </div>
+
+          {/* Lower Expanding Kinetic Deck — Click Any Creatine Element to Open Smoothly */}
+          <div
+            role="tablist"
+            aria-label="Explorar líneas de creatina"
+            className="flex flex-col divide-y divide-[#DDD8CE] border-t border-[#DDD8CE] bg-white lg:flex-row lg:divide-x lg:divide-y-0"
+          >
+            {deckItems.map((slot, idx) => {
+              const isOpen = idx === activeIdx;
+              const slotVariant =
+                slot.product.variants.find((v) => v.id === selectedVariantBySlot[slot.id]) ??
+                slot.product.variants[0]!;
+              const slotFlavor =
+                selectedFlavorBySlot[slot.id] ?? slot.product.flavors[0] ?? 'Sin Sabor';
+              const isSlotAdded = addedKey === slot.id;
+
+              return (
+                <div
+                  key={slot.id}
+                  onClick={() => handleOpenSlot(idx)}
+                  role="tab"
+                  tabIndex={0}
+                  aria-selected={isOpen}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenSlot(idx);
+                    }
+                  }}
+                  style={{
+                    flexGrow: isOpen ? 2.15 : 1,
+                    backgroundColor: isOpen ? '#FFFFFF' : '#FAF8F5',
+                  }}
+                  className="kx-deck-panel relative flex cursor-pointer flex-col justify-between p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#9E1F28] focus-visible:ring-inset sm:p-5 lg:min-w-0 lg:basis-0"
+                >
+                  {/* Top animated color hairline tied to active bottle's real packaging pigment */}
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: slot.color.dot }}
+                    className={`absolute top-0 right-0 left-0 h-[2.5px] origin-left transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isOpen ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+
+                  {/* Panel Header Row */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span
+                        className="inline-flex items-center gap-1.5 text-xs font-medium"
+                        style={{ color: isOpen ? slot.color.text : '#6B655D' }}
+                      >
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: slot.color.dot }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{slot.flavorTag}</span>
+                      </span>
+
+                      <h2 className="mt-1 font-display text-base font-bold leading-snug text-[#171615]">
+                        {slot.deckTitle}
+                      </h2>
+                    </div>
+
+                    {!isOpen && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[#DDD8CE] bg-white text-[#5B564F]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Collapsed Compact Footer */}
+                  {!isOpen && (
+                    <div className="mt-3 flex items-center justify-between gap-2 font-mono text-xs text-[#5B564F]">
+                      <span>{slotVariant.sizeLabel}</span>
+                      <span className="font-semibold tabular-nums text-[#171615]">
+                        {formatDop(slotVariant.priceDop)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Smooth Expanding Details When Opened */}
+                  <div className="kx-accordion-panel" data-open={isOpen}>
+                    <div className="kx-accordion-inner">
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#5B564F]">
+                        {slot.highlight}
+                      </p>
+
+                      {/* Size & Flavor Interactive Chips inside opened element */}
+                      <div
+                        className="mt-3 flex flex-wrap items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {slot.product.variants.map((variant) => {
+                          const selected = variant.id === slotVariant.id;
+                          return (
+                            <button
+                              key={variant.id}
+                              type="button"
+                              onClick={() =>
+                                setSelectedVariantBySlot((prev) => ({
+                                  ...prev,
+                                  [slot.id]: variant.id,
+                                }))
+                              }
+                              className={`h-7 rounded-[2px] border px-2.5 font-mono text-xs font-semibold tabular-nums transition-colors ${
+                                selected
+                                  ? 'border-[#171615] bg-[#171615] text-white'
+                                  : 'border-[#DDD8CE] bg-[#F5F3EF] text-[#524D46] hover:border-[#171615]'
+                              }`}
+                            >
+                              {variant.sizeLabel}
+                            </button>
+                          );
+                        })}
+
+                        {slot.product.flavors.length > 1 &&
+                          slot.product.flavors.map((flav) => {
+                            const selected = flav === slotFlavor;
+                            return (
+                              <button
+                                key={flav}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedFlavorBySlot((prev) => ({
+                                    ...prev,
+                                    [slot.id]: flav,
+                                  }))
+                                }
+                                className={`h-7 rounded-[2px] border px-2 text-[11px] font-medium transition-colors ${
+                                  selected
+                                    ? 'border-[#9E1F28] bg-[#9E1F28] text-white'
+                                    : 'border-[#DDD8CE] bg-white text-[#524D46] hover:border-[#171615]'
+                                }`}
+                              >
+                                {flav}
+                              </button>
+                            );
+                          })}
+                      </div>
+
+                      {/* Price & 1-Click Add inside opened element */}
+                      <div
+                        className="mt-3.5 flex items-center justify-between gap-3 border-t border-[#ECE7DE] pt-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <span className="font-mono text-base font-semibold tabular-nums text-[#171615]">
+                          {formatDop(slotVariant.priceDop)}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleQuickAdd(slot.product, slotVariant, slotFlavor, slot.id)
+                          }
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-[3px] px-3.5 text-xs font-semibold text-white transition-[background-color,transform] duration-150 active:scale-[0.97] ${
+                            isSlotAdded
+                              ? 'bg-[#9E1F28]'
+                              : 'bg-[#171615] hover:bg-[#9E1F28]'
+                          }`}
+                        >
+                          {isSlotAdded ? (
+                            <>
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Agregado</span>
+                            </>
+                          ) : (
+                            <>
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Agregar</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

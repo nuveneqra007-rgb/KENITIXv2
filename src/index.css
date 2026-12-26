@@ -21,13 +21,13 @@
   --accent-hover: #7E171F;
   --accent-bright: #C43742;
 
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 92px;
+  scroll-padding-top: 84px;
   color-scheme: light;
 }
 
@@ -55,7 +55,6 @@ h1, h2, h3, .font-display {
   outline-offset: 2px;
 }
 
-/* Custom subtle scrollbar themed to Concreto Piedra */
 ::-webkit-scrollbar {
   width: 9px;
   height: 9px;
@@ -73,13 +72,13 @@ h1, h2, h3, .font-display {
 }
 
 /* ============================================================================
-   CHOREOGRAPHED LOAD & SCROLL MOTION (60 FPS GPU-ONLY)
+   CHOREOGRAPHED LOAD, INTERACTIVE EXPANSION & SCROLL-COUPLED MOTION (60 FPS)
    ============================================================================ */
 
 @keyframes kx-clip-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 105%, 0);
+    transform: translate3d(0, 102%, 0);
   }
   to {
     opacity: 1;
@@ -87,47 +86,27 @@ h1, h2, h3, .font-display {
   }
 }
 
-@keyframes kx-fade-up {
+@keyframes kx-bottle-morph {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    filter: blur(5px);
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kx-word-glide {
+  from {
+    opacity: 0;
+    transform: translate3d(26px, 0, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes kx-rule-draw {
-  from {
-    transform: scaleX(0);
-    opacity: 0.2;
-  }
-  to {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
-@keyframes kx-stage-settle {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes kx-stage-swap {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -148,11 +127,6 @@ h1, h2, h3, .font-display {
   100% { transform: scale(1); }
 }
 
-@keyframes kx-marquee {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-50%, 0, 0); }
-}
-
 .kx-mask-line {
   display: block;
   overflow: hidden;
@@ -162,24 +136,15 @@ h1, h2, h3, .font-display {
 
 .kx-clip-enter {
   display: block;
-  animation: kx-clip-up 620ms var(--ease-out) both;
+  animation: kx-clip-up 600ms var(--ease-out) both;
 }
 
-.kx-fade-enter {
-  animation: kx-fade-up 520ms var(--ease-out) both;
+.kx-bottle-morph {
+  animation: kx-bottle-morph 420ms var(--ease-out) both;
 }
 
-.kx-rule-enter {
-  transform-origin: left center;
-  animation: kx-rule-draw 560ms var(--ease-out) both;
-}
-
-.kx-stage-enter {
-  animation: kx-stage-settle 640ms var(--ease-out) both;
-}
-
-.kx-stage-swap {
-  animation: kx-stage-swap 300ms var(--ease-out) both;
+.kx-word-glide {
+  animation: kx-word-glide 460ms var(--ease-out) both;
 }
 
 .kx-modal-enter {
@@ -190,17 +155,62 @@ h1, h2, h3, .font-display {
   animation: kx-badge-pop 280ms var(--ease-out);
 }
 
-.kx-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: kx-marquee 28s linear infinite;
+/* Expanding horizontal accordion panel on desktop */
+.kx-deck-panel {
+  transition:
+    flex-grow 420ms var(--ease-out),
+    background-color 260ms ease,
+    border-color 200ms ease;
 }
 
-.kx-marquee-wrap:hover .kx-marquee-track {
-  animation-play-state: paused;
+/* Smooth disclosure (mobile accordion & FAQ) */
+.kx-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-out);
+}
+.kx-accordion-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.kx-accordion-inner {
+  overflow: hidden;
 }
 
-/* Link underline draw (taste-skill + emil-design-eng) */
+/* Scroll-coupled Combos full-bleed expansion */
+.kx-scroll-expand {
+  transform: scale(calc(0.96 + var(--p, 1) * 0.04));
+  border-radius: calc((1 - var(--p, 1)) * 12px);
+  will-change: transform, border-radius;
+}
+
+/* Scroll-coupled Hero depth layer */
+.kx-hero-depth-bottle {
+  transform: translate3d(0, calc(var(--p, 0) * -28px), 0) scale(calc(1 - var(--p, 0) * 0.045));
+  will-change: transform;
+}
+.kx-hero-depth-word {
+  transform: translate3d(calc(var(--p, 0) * -64px), 0, 0);
+  will-change: transform;
+}
+.kx-hero-depth-ring {
+  transform: scale(calc(1 + var(--p, 0) * 0.14));
+  opacity: calc(1 - var(--p, 0) * 0.45);
+  will-change: transform, opacity;
+}
+
+/* Scroll-driven brand ribbon */
+.kx-scroll-ribbon {
+  transform: translate3d(calc(var(--scroll-y, 0) * -0.16px), 0, 0);
+  will-change: transform;
+}
+
+/* Scroll-driven Footer watermark rise */
+.kx-footer-rise {
+  transform: translate3d(0, calc((1 - var(--p, 1)) * 38%), 0);
+  will-change: transform;
+}
+
+/* Link underline draw */
 .kx-link-draw {
   position: relative;
 }
@@ -221,29 +231,18 @@ h1, h2, h3, .font-display {
   transform: scaleX(1);
 }
 
-/* Smooth accordion disclosure via CSS grid-template-rows */
-.kx-accordion-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 220ms var(--ease-out);
-}
-.kx-accordion-panel[data-open='true'] {
-  grid-template-rows: 1fr;
-}
-.kx-accordion-inner {
-  overflow: hidden;
-}
-
 /* Tactile card hover elevation */
 .kx-card-lift {
-  transition: transform 200ms var(--ease-out), box-shadow 220ms var(--ease-out), border-color 180ms ease;
+  transition:
+    transform 220ms var(--ease-out),
+    box-shadow 240ms var(--ease-out),
+    border-color 180ms ease;
 }
 .kx-card-lift:hover {
-  transform: translate3d(0, -2px, 0);
-  box-shadow: 0 12px 26px -14px rgba(23, 22, 21, 0.22);
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 14px 28px -16px rgba(23, 22, 21, 0.24);
 }
 
-/* Hide horizontal scrollbar cleanly on mobile pill scrollers */
 .kx-scroller {
   scrollbar-width: none;
 }
@@ -251,22 +250,30 @@ h1, h2, h3, .font-display {
   display: none;
 }
 
-/* Respect reduced motion globally */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .kx-clip-enter,
-  .kx-fade-enter,
-  .kx-rule-enter,
-  .kx-stage-enter,
+  .kx-bottle-morph,
+  .kx-word-glide,
   .kx-modal-enter,
-  .kx-badge-pop,
-  .kx-marquee-track {
+  .kx-badge-pop {
     animation: none !important;
     opacity: 1 !important;
+    filter: none !important;
     transform: none !important;
   }
+  .kx-scroll-expand,
+  .kx-hero-depth-bottle,
+  .kx-hero-depth-word,
+  .kx-hero-depth-ring,
+  .kx-scroll-ribbon,
+  .kx-footer-rise {
+    transform: none !important;
+    border-radius: 0 !important;
+  }
+  .kx-deck-panel,
   .kx-card-lift,
   .kx-accordion-panel,
   .kx-link-draw::after {
