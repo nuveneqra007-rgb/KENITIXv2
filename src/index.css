@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: 'Archivo', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-hero: 'Bricolage Grotesque', 'Inter', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
@@ -86,30 +87,6 @@ h1, h2, h3, .font-display {
   }
 }
 
-@keyframes kx-bottle-morph {
-  from {
-    opacity: 0;
-    filter: blur(5px);
-    transform: translate3d(0, 14px, 0) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes kx-word-glide {
-  from {
-    opacity: 0;
-    transform: translate3d(26px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @keyframes kx-modal-in {
   from {
     opacity: 0;
@@ -139,14 +116,6 @@ h1, h2, h3, .font-display {
   animation: kx-clip-up 600ms var(--ease-out) both;
 }
 
-.kx-bottle-morph {
-  animation: kx-bottle-morph 420ms var(--ease-out) both;
-}
-
-.kx-word-glide {
-  animation: kx-word-glide 460ms var(--ease-out) both;
-}
-
 .kx-modal-enter {
   animation: kx-modal-in 220ms var(--ease-out) both;
 }
@@ -155,15 +124,51 @@ h1, h2, h3, .font-display {
   animation: kx-badge-pop 280ms var(--ease-out);
 }
 
-/* Expanding horizontal accordion panel on desktop */
-.kx-deck-panel {
-  transition:
-    flex-grow 420ms var(--ease-out),
-    background-color 260ms ease,
-    border-color 200ms ease;
+/* Hero Editorial Monolito — Scale Runway */
+.font-hero {
+  font-family: var(--font-hero);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Smooth disclosure (mobile accordion & FAQ) */
+.kx-runway-stage {
+  --runway-base-h: 224px;
+}
+@media (min-width: 768px) {
+  .kx-runway-stage {
+    --runway-base-h: 256px;
+  }
+}
+@media (min-width: 1024px) {
+  .kx-runway-stage {
+    --runway-base-h: clamp(268px, 46svh, 344px);
+  }
+}
+
+.kx-runway-wedge {
+  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0% 100%);
+}
+
+.kx-runway-ruler {
+  background:
+    repeating-linear-gradient(90deg, rgba(23, 22, 21, 0.34) 0 1.5px, transparent 1.5px 54px),
+    repeating-linear-gradient(90deg, rgba(23, 22, 21, 0.2) 0 1px, transparent 1px 13.5px) bottom / 100% 5px no-repeat;
+}
+
+.kx-scale-plate {
+  background: linear-gradient(180deg, #FFFFFF 0%, #EAE6DE 55%, #CFC9BE 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -2px 0 rgba(23, 22, 21, 0.12),
+    0 12px 20px -10px rgba(23, 22, 21, 0.34);
+}
+
+.kx-runway-tub {
+  height: var(--runway-base-h);
+  transform-origin: bottom center;
+  will-change: transform, opacity;
+}
+
+/* Smooth disclosure (FAQ) */
 .kx-accordion-panel {
   display: grid;
   grid-template-rows: 0fr;
@@ -181,21 +186,6 @@ h1, h2, h3, .font-display {
   transform: scale(calc(0.96 + var(--p, 1) * 0.04));
   border-radius: calc((1 - var(--p, 1)) * 12px);
   will-change: transform, border-radius;
-}
-
-/* Scroll-coupled Hero depth layer */
-.kx-hero-depth-bottle {
-  transform: translate3d(0, calc(var(--p, 0) * -28px), 0) scale(calc(1 - var(--p, 0) * 0.045));
-  will-change: transform;
-}
-.kx-hero-depth-word {
-  transform: translate3d(calc(var(--p, 0) * -64px), 0, 0);
-  will-change: transform;
-}
-.kx-hero-depth-ring {
-  transform: scale(calc(1 + var(--p, 0) * 0.14));
-  opacity: calc(1 - var(--p, 0) * 0.45);
-  will-change: transform, opacity;
 }
 
 /* Scroll-driven brand ribbon */
@@ -255,8 +245,6 @@ h1, h2, h3, .font-display {
     scroll-behavior: auto;
   }
   .kx-clip-enter,
-  .kx-bottle-morph,
-  .kx-word-glide,
   .kx-modal-enter,
   .kx-badge-pop {
     animation: none !important;
@@ -264,16 +252,16 @@ h1, h2, h3, .font-display {
     filter: none !important;
     transform: none !important;
   }
+  .kx-runway-tub {
+    transition: opacity 160ms ease !important;
+    filter: none !important;
+  }
   .kx-scroll-expand,
-  .kx-hero-depth-bottle,
-  .kx-hero-depth-word,
-  .kx-hero-depth-ring,
   .kx-scroll-ribbon,
   .kx-footer-rise {
     transform: none !important;
     border-radius: 0 !important;
   }
-  .kx-deck-panel,
   .kx-card-lift,
   .kx-accordion-panel,
   .kx-link-draw::after {

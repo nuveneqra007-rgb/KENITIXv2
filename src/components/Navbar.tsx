@@ -8,7 +8,7 @@ interface NavbarProps {
 }
 
 const NAV_LINKS = [
-  { label: 'Creatinas', href: '#top' },
+  { label: 'Destacados', href: '#top' },
   { label: 'Catálogo', href: '#catalogo' },
   { label: 'Combos', href: '#combos' },
   { label: 'Preguntas', href: '#preguntas' },
