@@ -233,6 +233,103 @@ h1, h2, h3, .font-display {
   box-shadow: 0 14px 28px -16px rgba(23, 22, 21, 0.24);
 }
 
+/* Editorial Lookbook Catalog — Pedestal, Base-Anchored Scaling & Slide-Over */
+.kx-pedestal {
+  background-color: #EBE7DF;
+  background-image: radial-gradient(
+    ellipse 84% 74% at 50% 42%,
+    #F4F1EB 0%,
+    #EAE5DC 60%,
+    #E2DCD2 100%
+  );
+}
+
+.kx-pedestal-tub {
+  transform-origin: bottom center;
+  transform: translate3d(0, 0, 0) scale(var(--kx-tub-scale, 1));
+  transition: transform 300ms var(--ease-out);
+  will-change: transform;
+}
+
+.kx-pedestal-tub img {
+  object-position: bottom center;
+}
+
+.kx-pedestal-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(23, 22, 21, 0.36) 0%,
+    rgba(23, 22, 21, 0.14) 54%,
+    rgba(23, 22, 21, 0) 78%
+  );
+  transform-origin: center center;
+  transform: scaleX(var(--kx-shadow-scale, 1));
+  opacity: var(--kx-shadow-opacity, 0.72);
+  transition:
+    transform 300ms var(--ease-out),
+    opacity 300ms var(--ease-out);
+  will-change: transform, opacity;
+}
+
+.kx-pedestal-ficha {
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-out),
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kx-pedestal-trigger:hover .kx-pedestal-tub,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-tub {
+    transform: translate3d(0, -4px, 0) scale(var(--kx-tub-scale, 1));
+  }
+  .kx-pedestal-trigger:hover .kx-pedestal-shadow,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-shadow {
+    transform: scaleX(calc(var(--kx-shadow-scale, 1) * 0.94));
+    opacity: calc(var(--kx-shadow-opacity, 0.72) * 0.78);
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .kx-pedestal-ficha {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  .kx-pedestal-trigger:hover .kx-pedestal-ficha,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-ficha {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kx-sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kx-sheet-panel-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kx-sheet-backdrop {
+  animation: kx-sheet-backdrop-in 220ms ease-out both;
+}
+
+.kx-sheet-panel {
+  animation: kx-sheet-panel-in 320ms var(--ease-drawer) both;
+  will-change: transform;
+}
+
 .kx-scroller {
   scrollbar-width: none;
 }
@@ -246,10 +343,36 @@ h1, h2, h3, .font-display {
   }
   .kx-clip-enter,
   .kx-modal-enter,
-  .kx-badge-pop {
+  .kx-badge-pop,
+  .kx-sheet-panel {
     animation: none !important;
     opacity: 1 !important;
     filter: none !important;
+    transform: none !important;
+  }
+  .kx-sheet-backdrop {
+    animation: none !important;
+    transition: opacity 160ms ease !important;
+  }
+  .kx-pedestal-tub,
+  .kx-pedestal-shadow {
+    transform: none !important;
+    transition: opacity 160ms ease !important;
+  }
+  .kx-pedestal-ficha {
+    transform: none !important;
+    transition:
+      opacity 160ms ease,
+      color 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease !important;
+  }
+  .kx-pedestal-trigger:hover .kx-pedestal-tub,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-tub,
+  .kx-pedestal-trigger:hover .kx-pedestal-shadow,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-shadow,
+  .kx-pedestal-trigger:hover .kx-pedestal-ficha,
+  .kx-pedestal-trigger:focus-visible .kx-pedestal-ficha {
     transform: none !important;
   }
   .kx-runway-tub {
