@@ -148,6 +148,43 @@ h1, h2, h3, .font-display {
   clip-path: polygon(24% 0, 100% 0, 100% 100%, 0% 100%);
 }
 
+@keyframes kx-curtain-wipe-next {
+  from {
+    clip-path: polygon(100% 0, 100% 0, 100% 100%, 88% 100%);
+  }
+  to {
+    clip-path: polygon(-12% 0, 100% 0, 100% 100%, 0% 100%);
+  }
+}
+
+@keyframes kx-curtain-wipe-prev {
+  from {
+    clip-path: polygon(0% 0, 12% 0, 0% 100%, 0% 100%);
+  }
+  to {
+    clip-path: polygon(0% 0, 112% 0, 100% 100%, 0% 100%);
+  }
+}
+
+@keyframes kx-curtain-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kx-curtain-next {
+  animation: kx-curtain-wipe-next 560ms var(--ease-out) both;
+  will-change: clip-path;
+}
+
+.kx-curtain-prev {
+  animation: kx-curtain-wipe-prev 560ms var(--ease-out) both;
+  will-change: clip-path;
+}
+
 .kx-runway-ruler {
   background:
     repeating-linear-gradient(90deg, rgba(23, 22, 21, 0.34) 0 1.5px, transparent 1.5px 54px),
@@ -378,6 +415,11 @@ h1, h2, h3, .font-display {
   .kx-runway-tub {
     transition: opacity 160ms ease !important;
     filter: none !important;
+  }
+  .kx-curtain-next,
+  .kx-curtain-prev {
+    animation: kx-curtain-fade 180ms ease both !important;
+    clip-path: none !important;
   }
   .kx-scroll-expand,
   .kx-scroll-ribbon,

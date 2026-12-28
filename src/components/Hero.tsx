@@ -22,6 +22,45 @@ interface RunwaySlotConfig {
   unit: 'g' | 'caps';
 }
 
+interface StageAtmosphere {
+  gradient: string;
+  wedge: string;
+  glow: string;
+}
+
+const DEFAULT_ATMOSPHERE: StageAtmosphere = {
+  gradient: 'linear-gradient(135deg, #DCE7DC 0%, #E9F0E7 52%, #CEDDCF 100%)',
+  wedge: 'linear-gradient(150deg, #D0DFD0 0%, #DFEAD9 100%)',
+  glow: 'radial-gradient(52% 62% at 53% 56%, rgba(255,255,255,0.52) 0%, transparent 72%)',
+};
+
+const STAGE_ATMOSPHERES: Record<string, StageAtmosphere> = {
+  'on-micronized-creatine': {
+    gradient: 'linear-gradient(135deg, #DCE7DC 0%, #E9F0E7 52%, #CEDDCF 100%)',
+    wedge: 'linear-gradient(150deg, #D0DFD0 0%, #DFEAD9 100%)',
+    glow: 'radial-gradient(52% 62% at 53% 56%, rgba(255,255,255,0.52) 0%, transparent 72%)',
+  },
+  'dymatize-iso100': {
+    gradient: 'linear-gradient(135deg, #D8E4EF 0%, #E7EFF6 52%, #C9DAEA 100%)',
+    wedge: 'linear-gradient(150deg, #CBDCEC 0%, #DDE8F2 100%)',
+    glow: 'radial-gradient(52% 62% at 53% 56%, rgba(255,255,255,0.55) 0%, transparent 72%)',
+  },
+  'on-gold-standard-pre': {
+    gradient: 'linear-gradient(135deg, #EFE3D2 0%, #F5ECE0 52%, #E5D4BC 100%)',
+    wedge: 'linear-gradient(150deg, #E5D4BD 0%, #F0E4D3 100%)',
+    glow: 'radial-gradient(52% 62% at 53% 56%, rgba(255,255,255,0.52) 0%, transparent 72%)',
+  },
+  'now-magnesium-glycinate': {
+    gradient: 'linear-gradient(135deg, #F0DED4 0%, #F6EAE3 52%, #E7CEC0 100%)',
+    wedge: 'linear-gradient(150deg, #E7CFC2 0%, #F2E2D9 100%)',
+    glow: 'radial-gradient(52% 62% at 53% 56%, rgba(255,255,255,0.50) 0%, transparent 72%)',
+  },
+};
+
+function getAtmosphere(id: string): StageAtmosphere {
+  return STAGE_ATMOSPHERES[id] ?? DEFAULT_ATMOSPHERE;
+}
+
 const RUNWAY_SLOTS: RunwaySlotConfig[] = [
   {
     id: 'on-micronized-creatine',
@@ -81,6 +120,12 @@ function formatChipLabel(variant: ProductVariant, unit: 'g' | 'caps'): string {
 
 export function Hero({ products, onAddToCart }: HeroProps) {
   const [activeIdx, setActiveIdx] = useState(0);
+  const activeIdxRef = useRef(0);
+  const [curtain, setCurtain] = useState<{
+    prevIdx: number;
+    dir: 'next' | 'prev';
+    seq: number;
+  }>({ prevIdx: 0, dir: 'next', seq: 0 });
   const [addedKey, setAddedKey] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -139,8 +184,20 @@ export function Hero({ products, onAddToCart }: HeroProps) {
     [deckItems, selectedVariantBySlot]
   );
 
+  const deckCountRef = useRef(deckItems.length);
+  deckCountRef.current = deckItems.length;
+
   const handleActiveChange = useCallback((idx: number) => {
-    setActiveIdx(idx);
+    const prev = activeIdxRef.current;
+    if (idx !== prev) {
+      const n = Math.max(1, deckCountRef.current);
+      const forwardDist = mod(idx - prev, n);
+      const backwardDist = mod(prev - idx, n);
+      const dir: 'next' | 'prev' = forwardDist <= backwardDist ? 'next' : 'prev';
+      activeIdxRef.current = idx;
+      setCurtain((c) => ({ prevIdx: prev, dir, seq: c.seq + 1 }));
+      setActiveIdx(idx);
+    }
   }, []);
 
   const { stepBy, jumpToIndex, reweighActive, stageHandlers } = useRunway({
@@ -157,8 +214,13 @@ export function Hero({ products, onAddToCart }: HeroProps) {
   });
 
   const activeItem = deckItems[activeIdx] ?? deckItems[0]!;
+  const prevItem = deckItems[curtain.prevIdx] ?? activeItem;
   const nextIdx = mod(activeIdx + 1, deckItems.length);
   const nextItem = deckItems[nextIdx] ?? deckItems[0]!;
+
+  const activeAtmo = getAtmosphere(activeItem.id);
+  const prevAtmo = getAtmosphere(prevItem.id);
+  const nextAtmo = getAtmosphere(nextItem.id);
 
   const activeVariant =
     activeItem.product.variants.find((v) => v.id === selectedVariantBySlot[activeItem.id]) ??
@@ -237,10 +299,10 @@ export function Hero({ products, onAddToCart }: HeroProps) {
           aria-roledescription="carrusel"
           aria-label="Pasarela interactiva de suplementos sobre báscula. Arrastra o usa las flechas izquierda y derecha para cambiar de producto."
           style={{
-            backgroundColor: activeItem.color.tint,
+            background: activeAtmo.gradient,
             touchAction: 'pan-y',
           }}
-          className="kx-runway-stage relative h-[340px] min-h-[340px] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#DCE0D9] transition-[background-color] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] select-none outline-none cursor-grab active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-[#171615] focus-visible:ring-inset md:h-[370px] lg:h-auto lg:min-h-0 lg:flex-1 lg:shrink"
+          className="kx-runway-stage relative h-[340px] min-h-[340px] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#D8D3C8] select-none outline-none cursor-grab active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-[#171615] focus-visible:ring-inset md:h-[370px] lg:h-auto lg:min-h-0 lg:flex-1 lg:shrink"
           {...stageHandlers}
         >
           {/* Accessible live status announcement */}
@@ -250,11 +312,37 @@ export function Hero({ products, onAddToCart }: HeroProps) {
             {formatDop(activeVariant.priceDop)}
           </span>
 
-          {/* Diagonal Light-Split Right Wedge synced to Next Product Tint */}
+          {/* Layer 1: Base previous atmosphere (prevents flash during curtain wipe) */}
+          <div
+            aria-hidden="true"
+            style={{ background: curtain.seq > 0 ? prevAtmo.gradient : activeAtmo.gradient }}
+            className="pointer-events-none absolute inset-0 z-[1]"
+          />
+
+          {/* Layer 2: Directional diagonal GPU curtain wipe synced to active supplement */}
+          {curtain.seq > 0 && (
+            <div
+              key={curtain.seq}
+              aria-hidden="true"
+              style={{ background: activeAtmo.gradient }}
+              className={`pointer-events-none absolute inset-0 z-[2] ${
+                curtain.dir === 'next' ? 'kx-curtain-next' : 'kx-curtain-prev'
+              }`}
+            />
+          )}
+
+          {/* Layer 3: Sculptural studio key light behind scale plate */}
+          <div
+            aria-hidden="true"
+            style={{ background: activeAtmo.glow }}
+            className="pointer-events-none absolute inset-0 z-[3]"
+          />
+
+          {/* Layer 4: Diagonal Right Wedge previewing NEXT product's atmosphere */}
           <div
             data-runway-next-lane="true"
-            style={{ backgroundColor: nextItem.color.tint }}
-            className="kx-runway-wedge absolute top-0 right-0 bottom-0 z-[4] w-[33%] transition-[background-color] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:w-[29%]"
+            style={{ background: nextAtmo.wedge }}
+            className="kx-runway-wedge absolute top-0 right-0 bottom-0 z-[4] w-[33%] shadow-[-1px_0_0_rgba(23,22,21,0.06)] transition-[background] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:w-[29%]"
           />
 
           {/* Desktop Sculptural Editorial Headline inside Left Negative Space */}

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import onCreatineImg from '../assets/images/real/on-creatine.png';
-import muscletechCreatineImg from '../assets/images/real/muscletech-creatine.webp';
-import dymatizeCreatineImg from '../assets/images/real/dymatize-creatine.jpg';
-import onGoldWheyImg from '../assets/images/real/on-gold-whey.png';
+import onCreatineImg from '../assets/images/real/on-creatine-clean.webp';
+import muscletechCreatineImg from '../assets/images/real/muscletech-creatine-clean.webp';
+import dymatizeCreatineImg from '../assets/images/real/dymatize-creatine-clean.webp';
+import onGoldWheyImg from '../assets/images/real/on-gold-whey-clean.webp';
 import dymatizeIso100Img from '../assets/images/real/dymatize-iso100.png';
 import isopureZeroCarbImg from '../assets/images/real/isopure-zero-carb.png';
 import c4OriginalImg from '../assets/images/real/c4-original.png';
@@ -10,7 +10,7 @@ import ghostLegendImg from '../assets/images/real/ghost-legend.webp';
 import onGoldPreImg from '../assets/images/real/on-gold-preworkout.png';
 import electrolitBottleImg from '../assets/images/real/electrolit-bottle.png';
 import nowMagnesiumImg from '../assets/images/real/now-magnesium-glycinate.png';
-import nordicOmegaImg from '../assets/images/real/nordic-omega3.jpg';
+import nordicOmegaImg from '../assets/images/real/nordic-omega3-clean.webp';
 import onZmaImg from '../assets/images/real/on-zma.png';
 import comboWheyCreatineImg from '../assets/images/real/combo-whey-creatine.png';
 
@@ -32,11 +32,6 @@ export const STUDIO_IMAGE_MAP: Record<string, string> = {
   '/images/real/on-zma.png': onZmaImg,
   '/images/real/combo-whey-creatine.png': comboWheyCreatineImg,
 };
-
-const WHITE_BG_JPGS = new Set([
-  '/images/real/dymatize-creatine.jpg',
-  '/images/real/nordic-omega3.jpg',
-]);
 
 interface ProductVisualProps {
   src: string;
@@ -61,7 +56,6 @@ export function ProductVisual({
   const [hasError, setHasError] = useState(false);
   const [loaded, setLoaded] = useState(priority);
   const resolvedSrc = STUDIO_IMAGE_MAP[src] ?? src;
-  const needsMultiply = WHITE_BG_JPGS.has(src);
 
   useEffect(() => {
     setHasError(false);
@@ -96,9 +90,7 @@ export function ProductVisual({
         decoding={priority ? 'sync' : 'async'}
         onLoad={() => setLoaded(true)}
         onError={() => setHasError(true)}
-        className={`h-full w-full object-contain object-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-          needsMultiply ? 'mix-blend-multiply' : ''
-        } ${loaded ? 'opacity-100' : 'opacity-0'} ${imageClassName}`}
+        className={`h-full w-full object-contain object-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${loaded ? 'opacity-100' : 'opacity-0'} ${imageClassName}`}
       />
     </div>
   );
