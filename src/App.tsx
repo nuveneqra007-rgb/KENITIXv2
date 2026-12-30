@@ -6,7 +6,9 @@ import { CombosSection } from './components/CombosSection';
 import { FaqAndShipping } from './components/FaqAndShipping';
 import { Footer } from './components/Footer';
 import { Hero } from './components/Hero';
+import { LegalModal } from './components/LegalModal';
 import { Navbar } from './components/Navbar';
+import { parseLegalHash, type LegalDocId } from './data/legal';
 import { FAQ_ITEMS, PRODUCTS } from './data/products';
 import type { CartItem, CatalogFilter, Product, ProductVariant } from './types/store';
 
@@ -35,7 +37,35 @@ function loadInitialCart(): CartItem[] {
 export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>(loadInitialCart);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocId | null>(() =>
+    typeof window !== 'undefined' ? parseLegalHash(window.location.hash) : null
+  );
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('Todos');
+
+  useEffect(() => {
+    const syncLegalFromHash = () => {
+      const parsed = parseLegalHash(window.location.hash);
+      if (parsed) {
+        setActiveLegalDoc(parsed);
+      }
+    };
+    window.addEventListener('hashchange', syncLegalFromHash);
+    return () => window.removeEventListener('hashchange', syncLegalFromHash);
+  }, []);
+
+  const handleOpenLegal = (doc: LegalDocId) => {
+    setActiveLegalDoc(doc);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', `#${doc}`);
+    }
+  };
+
+  const handleCloseLegal = () => {
+    setActiveLegalDoc(null);
+    if (typeof window !== 'undefined' && parseLegalHash(window.location.hash)) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -148,7 +178,13 @@ export default function App() {
         <FaqAndShipping faqItems={FAQ_ITEMS} />
       </main>
 
-      <Footer />
+      <Footer onOpenLegal={handleOpenLegal} />
+
+      <LegalModal
+        activeDoc={activeLegalDoc}
+        onSelectDoc={handleOpenLegal}
+        onClose={handleCloseLegal}
+      />
 
       <CartDrawer
         isOpen={isCartOpen}
