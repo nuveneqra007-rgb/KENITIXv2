@@ -2,34 +2,20 @@ import { useCallback, useEffect, useRef, type KeyboardEvent, type PointerEvent, 
 
 export interface RunwayItemMetrics {
   id: string;
-  /** Physical mass used for cubic-root sizing & spring inertia */
+  /** Physical mass used for cubic-root sizing & refined spring inertia */
   physicalGrams: number;
-  /** Numeric value counted by the scale readout (e.g. 300, 725, 2270, 60) */
-  displayValue: number;
-  /** Readout suffix ('g' for powder tubs, 'caps' for capsule bottles) */
-  displayUnit: 'g' | 'caps';
 }
 
 export interface UseRunwayOptions {
   items: RunwayItemMetrics[];
   onActiveIndexChange: (index: number) => void;
   stageRef: RefObject<HTMLDivElement | null>;
-  canvasRef: RefObject<HTMLCanvasElement | null>;
-  plateRef: RefObject<HTMLDivElement | null>;
-  rulerRef: RefObject<HTMLDivElement | null>;
-  readoutWrapRef: RefObject<HTMLDivElement | null>;
-  readoutRef: RefObject<HTMLSpanElement | null>;
-  shadowRef: RefObject<HTMLDivElement | null>;
+  curtainRefs: RefObject<(HTMLDivElement | null)[]>;
+  curtainSeamRef: RefObject<HTMLDivElement | null>;
+  upcomingSeamRef: RefObject<HTMLDivElement | null>;
+  shadowAmbientRef: RefObject<HTMLDivElement | null>;
+  shadowContactRef: RefObject<HTMLDivElement | null>;
   tubRefs: RefObject<(HTMLDivElement | null)[]>;
-}
-
-interface DustParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  alpha: number;
-  radius: number;
 }
 
 interface DragState {
@@ -49,11 +35,6 @@ const DRAG_ACTIVATION_PX = 6;
 const SWIPE_DISTANCE_PX = 44;
 const SWIPE_VELOCITY_PX_MS = 0.11;
 const STALE_VELOCITY_MS = 80;
-const PLATE_SPRING_K = 400;
-const PLATE_SPRING_DAMPING = 22;
-const COUNT_SPRING_K = 150;
-const COUNT_SPRING_DAMPING = 17;
-const LAND_THRESHOLD = 0.06;
 const REFERENCE_GRAMS = 1400;
 const PANORAMIC_BREAKPOINT_PX = 820;
 
@@ -65,40 +46,47 @@ function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
 }
 
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
 function sizeForMass(physicalGrams: number): number {
-  return clamp(Math.cbrt(Math.max(150, physicalGrams) / REFERENCE_GRAMS), 0.62, 1.06);
+  return clamp(Math.cbrt(Math.max(240, physicalGrams) / REFERENCE_GRAMS) * 1.06, 0.78, 1.04);
 }
 
 function getLayoutAnchors(width: number) {
   if (width >= PANORAMIC_BREAKPOINT_PX) {
     return {
-      centerRatio: 0.53,
-      nextSpanRatio: 0.35, // active 53% -> next 88%
-      exitSpanRatio: 0.24, // fades cleanly before touching left editorial headline
+      centerRatio: 0.52,
+      nextSpanRatio: 0.36, // active 52% -> next 88%
+      exitSpanRatio: 0.25, // exits softly before overlapping left headline
+      wedgeTopPct: 75.5, // refined 7% editorial slant giving generous room to top-right controls
+      wedgeSlantPct: 7.0,
     };
   }
   return {
-    centerRatio: 0.38,
-    nextSpanRatio: 0.48, // active 38% -> next 86%
+    centerRatio: 0.40,
+    nextSpanRatio: 0.48, // active 40% -> next 88%
     exitSpanRatio: 0.38,
+    wedgeTopPct: 74.0,
+    wedgeSlantPct: 8.0,
   };
 }
 
 /**
- * Single-value (`pos`) spring physics engine for the Editorial Monolito Scale Runway.
- * Mutates transforms, opacity, speed-blur, scale plate dip, gram ruler, dust canvas,
- * and counter readout strictly via DOM refs inside requestAnimationFrame (0 setState/frame).
+ * Single-value (`pos`) coupled physics engine for the Editorial Curtain Runway.
+ * Drives both the layered diagonal curtains and the 4 supplement cutouts in lockstep
+ * strictly via DOM refs inside requestAnimationFrame (0 React setState per frame).
  */
 export function useRunway({
   items,
   onActiveIndexChange,
   stageRef,
-  canvasRef,
-  plateRef,
-  rulerRef,
-  readoutWrapRef,
-  readoutRef,
-  shadowRef,
+  curtainRefs,
+  curtainSeamRef,
+  upcomingSeamRef,
+  shadowAmbientRef,
+  shadowContactRef,
   tubRefs,
 }: UseRunwayOptions) {
   const itemsRef = useRef<RunwayItemMetrics[]>(items);
@@ -113,14 +101,8 @@ export function useRunway({
     pos: number;
     vel: number;
     target: number;
-    dip: number;
-    dipV: number;
-    countVal: number;
-    countV: number;
-    landed: boolean;
     reducedMotion: boolean;
     smoothScale: number[];
-    dust: DustParticle[];
     drag: DragState | null;
     rafId: number;
     lastTime: number;
@@ -132,67 +114,14 @@ export function useRunway({
     pos: 0,
     vel: 0,
     target: 0,
-    dip: 0,
-    dipV: 0,
-    countVal: 0,
-    countV: 0,
-    landed: false,
     reducedMotion: false,
     smoothScale: items.map((item) => sizeForMass(item.physicalGrams)),
-    dust: [],
     drag: null,
     rafId: 0,
     lastTime: 0,
     running: false,
     initialized: false,
   });
-
-  const spawnDust = useCallback(
-    (physicalGrams: number) => {
-      const eng = engineRef.current;
-      if (eng.reducedMotion || eng.width <= 0 || eng.height <= 0) return;
-
-      const { centerRatio } = getLayoutAnchors(eng.width);
-      const plateEl = plateRef.current;
-      const baseY = plateEl ? plateEl.offsetTop + 2 : eng.height - 92;
-      const scale = sizeForMass(physicalGrams);
-      const halfSpread = Math.min(104, 62 * scale + 18);
-      const cappedGrams = Math.min(physicalGrams, 1600);
-      const particleCount = Math.round(14 + cappedGrams / 28);
-      const centerX = eng.width * centerRatio;
-
-      for (let i = 0; i < particleCount; i++) {
-        const dir = i % 2 === 0 ? 1 : -1;
-        eng.dust.push({
-          x: centerX + dir * halfSpread * (0.7 + Math.random() * 0.34),
-          y: baseY - Math.random() * 4,
-          vx: dir * (38 + Math.random() * 135),
-          vy: -(18 + Math.random() * 76),
-          alpha: 0.9 + Math.random() * 0.1,
-          radius: 1.1 + Math.random() * 2.2,
-        });
-      }
-    },
-    [plateRef]
-  );
-
-  const triggerLanding = useCallback(
-    (item: RunwayItemMetrics) => {
-      const eng = engineRef.current;
-      eng.landed = true;
-      if (eng.reducedMotion) {
-        eng.dip = 0;
-        eng.dipV = 0;
-        eng.countVal = item.displayValue;
-        eng.countV = 0;
-        return;
-      }
-      const cappedMass = Math.min(item.physicalGrams, 1800);
-      eng.dipV += 90 + cappedMass * 0.14;
-      spawnDust(item.physicalGrams);
-    },
-    [spawnDust]
-  );
 
   const renderFrame = useCallback(
     (now: number) => {
@@ -214,49 +143,118 @@ export function useRunway({
       const W = eng.width;
       const H = eng.height;
       const still = eng.reducedMotion;
-      const { centerRatio, nextSpanRatio, exitSpanRatio } = getLayoutAnchors(W);
+      const { centerRatio, nextSpanRatio, exitSpanRatio, wedgeTopPct, wedgeSlantPct } =
+        getLayoutAnchors(W);
       const centerX = W * centerRatio;
 
-      // 1. Update runway spring (`pos`) when not dragging
+      // 1. Critically-damped editorial spring (`pos`) when not dragging
       if (!eng.drag) {
         if (still) {
           eng.pos = eng.target;
           eng.vel = 0;
         } else {
-          const k = Math.max(85, 190 - Math.min(mass, 1500) * 0.07);
-          eng.vel += ((eng.target - eng.pos) * k - eng.vel * 1.7 * Math.sqrt(k)) * dt;
+          // Smooth, silk-like inertia tuned per product mass (never bouncy or mechanical)
+          const k = Math.max(108, 178 - Math.min(mass, 1600) * 0.04);
+          const damping = 1.92 * Math.sqrt(k);
+          eng.vel += ((eng.target - eng.pos) * k - eng.vel * damping) * dt;
           eng.pos += eng.vel * dt;
         }
+      }
 
-        if (!eng.landed && Math.abs(eng.target - eng.pos) < LAND_THRESHOLD) {
-          triggerLanding(activeItem);
+      // 2. Coupled Physical Diagonal Curtains (100% continuous across modulo-N boundaries)
+      const curtains = curtainRefs.current;
+      const floorPos = Math.floor(eng.pos);
+      const progress = eng.pos - floorPos; // [0, 1)
+      const baseIdx = mod(floorPos, count);
+      const nextIdx = mod(baseIdx + 1, count);
+      const upcomingIdx = mod(baseIdx + 2, count);
+
+      // Dynamic velocity shear: curtain edge leans slightly (up to +3.2%) while sweeping fast
+      const dynamicSlant = still ? wedgeSlantPct : wedgeSlantPct + clamp(Math.abs(eng.vel) * 1.1, 0, 3.2);
+
+      // Leading curtain (`nextIdx`) sweeps from resting right wedge -> full stage coverage
+      const leadTop = lerp(wedgeTopPct, 0, progress);
+      const leadBot = leadTop - dynamicSlant;
+
+      // Upcoming curtain (`upcomingIdx`) glides smoothly from off-right -> resting right wedge
+      const upTop = lerp(100 + dynamicSlant, wedgeTopPct, progress);
+      const upBot = upTop - dynamicSlant;
+
+      for (let i = 0; i < count; i++) {
+        const el = curtains[i];
+        if (!el) continue;
+
+        if (still) {
+          if (i === activeIndex) {
+            el.style.zIndex = '2';
+            el.style.opacity = '1';
+            el.style.clipPath = 'none';
+          } else if (i === mod(activeIndex + 1, count)) {
+            el.style.zIndex = '3';
+            el.style.opacity = '1';
+            el.style.clipPath = `polygon(${wedgeTopPct.toFixed(2)}% 0%, 100% 0%, 100% 100%, ${(wedgeTopPct - wedgeSlantPct).toFixed(2)}% 100%)`;
+          } else {
+            el.style.zIndex = '1';
+            el.style.opacity = '0';
+            el.style.clipPath = 'none';
+          }
+          continue;
+        }
+
+        if (i === baseIdx) {
+          el.style.zIndex = '1';
+          el.style.opacity = '1';
+          el.style.clipPath = 'none';
+        } else if (i === nextIdx) {
+          el.style.zIndex = '2';
+          el.style.opacity = '1';
+          el.style.clipPath = `polygon(${leadTop.toFixed(2)}% 0%, 100% 0%, 100% 100%, ${leadBot.toFixed(2)}% 100%)`;
+        } else if (i === upcomingIdx) {
+          el.style.zIndex = '3';
+          el.style.opacity = progress > 0.002 ? '1' : '0';
+          el.style.clipPath = `polygon(${upTop.toFixed(2)}% 0%, 100% 0%, 100% 100%, ${upBot.toFixed(2)}% 100%)`;
+        } else {
+          el.style.zIndex = '0';
+          el.style.opacity = '0';
+          el.style.clipPath = 'none';
         }
       }
 
-      // 2. Update scale plate spring (`dip`)
+      // Position razor-fine specular edge & cast shadow seams directly along the diagonal curtain edges
+      const positionSeam = (
+        seamEl: HTMLDivElement | null,
+        topPct: number,
+        botPct: number,
+        visible: boolean
+      ) => {
+        if (!seamEl || W <= 0 || H <= 0) return;
+        if (!visible || topPct <= -2 || botPct >= 102) {
+          seamEl.style.opacity = '0';
+          return;
+        }
+        const xTop = (topPct / 100) * W;
+        const xBot = (botPct / 100) * W;
+        const midX = (xTop + xBot) * 0.5;
+        const angleRad = Math.atan2(xTop - xBot, H);
+        const angleDeg = (angleRad * 180) / Math.PI;
+        const edgeFade = clamp(Math.min((topPct + 4) / 14, (104 - botPct) / 14), 0, 1);
+
+        seamEl.style.opacity = (edgeFade * 0.95).toFixed(3);
+        seamEl.style.transform = `translate3d(${midX.toFixed(2)}px, -10%, 0) rotate(${angleDeg.toFixed(3)}deg)`;
+      };
+
       if (still) {
-        eng.dip = 0;
-        eng.dipV = 0;
+        positionSeam(curtainSeamRef.current, wedgeTopPct, wedgeTopPct - wedgeSlantPct, true);
+        positionSeam(upcomingSeamRef.current, 110, 110, false);
       } else {
-        eng.dipV += (-PLATE_SPRING_K * eng.dip - PLATE_SPRING_DAMPING * eng.dipV) * dt;
-        eng.dip += eng.dipV * dt;
+        positionSeam(curtainSeamRef.current, leadTop, leadBot, true);
+        positionSeam(upcomingSeamRef.current, upTop, upBot, progress > 0.01);
       }
 
-      // 3. Update digital weight/count readout spring
-      const wantVal = eng.landed && !(eng.drag && eng.drag.moved) ? activeItem.displayValue : 0;
-      if (still) {
-        eng.countVal = wantVal;
-        eng.countV = 0;
-      } else {
-        eng.countV +=
-          ((wantVal - eng.countVal) * COUNT_SPRING_K - eng.countV * COUNT_SPRING_DAMPING) * dt;
-        eng.countVal += eng.countV * dt;
-      }
-
-      // 4. Position every tub directly via DOM ref
+      // 3. Position every supplement cutout smoothly in lockstep with `pos`
       const tubs = tubRefs.current;
       let activeScaleForShadow = sizeForMass(mass);
-      let activeLiftFactor = 1;
+      let activePresence = 1;
 
       for (let i = 0; i < count; i++) {
         const item = list[i]!;
@@ -272,19 +270,20 @@ export function useRunway({
 
         const f = Math.min(Math.abs(d), 1);
         const x = W * (centerRatio + d * (d < 0 ? exitSpanRatio : nextSpanRatio));
-        const y = still ? 0 : -Math.sin(f * Math.PI) * 44 + eng.dip * (1 - f);
-        const scale = nextScale * (1 - f * 0.34);
-        // Outgoing fades cleanly before reaching left editorial copy
+        // Subtle 10px editorial glide lift while transitioning (no cartoon scale-plate jump)
+        const y = still ? 0 : -Math.sin(f * Math.PI) * 10;
+        const scale = nextScale * (1 - f * 0.30);
+        // Outgoing fades cleanly before reaching left editorial typography
         const opacity = clamp(
-          d < 0 ? 1 + d * 1.75 : d < 1 ? 1 - d * 0.14 : 0.86 * (2 - d),
+          d < 0 ? 1 + d * 1.85 : d < 1 ? 1 - d * 0.14 : 0.86 * (2 - d),
           0,
           1
         );
-        const blur = still ? 0 : Math.min(3, Math.abs(eng.vel) * 0.6) * f;
+        const blur = still ? 0 : Math.min(2.2, Math.abs(eng.vel) * 0.42) * f;
 
         if (i === activeIndex) {
           activeScaleForShadow = nextScale;
-          activeLiftFactor = 1 - f;
+          activePresence = 1 - f;
         }
 
         const el = tubs[i];
@@ -297,95 +296,40 @@ export function useRunway({
         }
       }
 
-      // 5. Sync plate, contact shadow, ruler & readout pill to dynamic center anchor
-      if (plateRef.current) {
-        plateRef.current.style.left = `${centerX.toFixed(1)}px`;
-        plateRef.current.style.transform = `translate3d(-50%, ${eng.dip.toFixed(2)}px, 0)`;
+      // 4. Sync double contact shadows (tight ambient occlusion rim + soft floor bloom)
+      const shadowScaleX = clamp(activeScaleForShadow * (0.76 + activePresence * 0.24), 0.42, 1.08);
+      if (shadowAmbientRef.current) {
+        shadowAmbientRef.current.style.left = `${centerX.toFixed(1)}px`;
+        shadowAmbientRef.current.style.transform = `translate3d(-50%, 0, 0) scaleX(${(shadowScaleX * 1.08).toFixed(3)})`;
+        shadowAmbientRef.current.style.opacity = clamp(activePresence * 0.82, 0.18, 0.82).toFixed(3);
+      }
+      if (shadowContactRef.current) {
+        shadowContactRef.current.style.left = `${centerX.toFixed(1)}px`;
+        shadowContactRef.current.style.transform = `translate3d(-50%, 0, 0) scaleX(${shadowScaleX.toFixed(3)})`;
+        shadowContactRef.current.style.opacity = clamp(activePresence * 0.94, 0, 0.94).toFixed(3);
       }
 
-      if (shadowRef.current) {
-        const shadowScaleX = clamp(
-          activeScaleForShadow * (0.72 + activeLiftFactor * 0.28),
-          0.35,
-          1.08
-        );
-        const shadowOpacity = clamp(activeLiftFactor * 0.92, 0, 0.92);
-        shadowRef.current.style.left = `${centerX.toFixed(1)}px`;
-        shadowRef.current.style.transform = `translate3d(-50%, ${eng.dip.toFixed(2)}px, 0) scaleX(${shadowScaleX.toFixed(3)})`;
-        shadowRef.current.style.opacity = shadowOpacity.toFixed(3);
-      }
-
-      if (readoutWrapRef.current) {
-        readoutWrapRef.current.style.left = `${centerX.toFixed(1)}px`;
-      }
-
-      if (rulerRef.current) {
-        const rulerOffset = still ? 0 : -mod(eng.pos * W * nextSpanRatio, 54);
-        rulerRef.current.style.transform = `translate3d(${rulerOffset.toFixed(2)}px, 0, 0)`;
-      }
-
-      if (readoutRef.current) {
-        const rounded = Math.round(Math.max(0, eng.countVal));
-        readoutRef.current.textContent = `${rounded.toLocaleString('en-US')} ${activeItem.displayUnit}`;
-      }
-
-      // 6. Dust canvas behind tubs
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.clearRect(0, 0, W, H);
-          if (!still && eng.dust.length > 0) {
-            const floorY = (plateRef.current ? plateRef.current.offsetTop : H - 92) + 22;
-            const survivors: DustParticle[] = [];
-            for (const p of eng.dust) {
-              p.alpha -= dt * 1.65;
-              if (p.alpha <= 0) continue;
-              p.vy += 240 * dt;
-              p.vx *= Math.max(0, 1 - 3 * dt);
-              p.x += p.vx * dt;
-              p.y = Math.min(p.y + p.vy * dt, floorY);
-              ctx.fillStyle = `rgba(114, 105, 94, ${(p.alpha * 0.56).toFixed(3)})`;
-              ctx.beginPath();
-              ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-              ctx.fill();
-              survivors.push(p);
-            }
-            eng.dust = survivors;
-          } else if (still && eng.dust.length > 0) {
-            eng.dust = [];
-          }
-        }
-      }
-
-      // 7. Stop rAF cleanly once all springs & dust have settled
+      // 5. Stop rAF cleanly once all motion & variant scaling have settled
       const scaleStillMoving = list.some(
         (item, idx) => Math.abs(sizeForMass(item.physicalGrams) - (eng.smoothScale[idx] ?? 0)) > 0.002
       );
       const keepGoing =
         !still &&
         (Boolean(eng.drag) ||
-          !eng.landed ||
-          eng.dust.length > 0 ||
-          Math.abs(eng.target - eng.pos) > 0.001 ||
-          Math.abs(eng.vel) > 0.001 ||
-          Math.abs(eng.dip) > 0.04 ||
-          Math.abs(eng.dipV) > 0.4 ||
-          Math.abs(wantVal - eng.countVal) > 0.4 ||
-          Math.abs(eng.countV) > 0.8 ||
+          Math.abs(eng.target - eng.pos) > 0.0008 ||
+          Math.abs(eng.vel) > 0.0008 ||
           scaleStillMoving);
 
       if (keepGoing) {
         eng.rafId = window.requestAnimationFrame(renderFrame);
       } else {
+        eng.pos = eng.target;
+        eng.vel = 0;
         eng.running = false;
         eng.rafId = 0;
-        if (readoutRef.current && eng.landed) {
-          readoutRef.current.textContent = `${activeItem.displayValue.toLocaleString('en-US')} ${activeItem.displayUnit}`;
-        }
       }
     },
-    [canvasRef, plateRef, readoutRef, readoutWrapRef, rulerRef, shadowRef, triggerLanding, tubRefs]
+    [curtainRefs, curtainSeamRef, shadowAmbientRef, shadowContactRef, tubRefs, upcomingSeamRef]
   );
 
   const wake = useCallback(() => {
@@ -404,7 +348,6 @@ export function useRunway({
       if (count === 0) return;
 
       eng.target = nextTarget;
-      eng.landed = false;
       onActiveChangeRef.current(mod(nextTarget, count));
       wake();
     },
@@ -428,7 +371,6 @@ export function useRunway({
       if (delta > count / 2) delta -= count;
       if (delta < -count / 2) delta += count;
       if (delta === 0) {
-        eng.landed = false;
         wake();
         return;
       }
@@ -437,25 +379,14 @@ export function useRunway({
     [setTarget, wake]
   );
 
-  const reweighActive = useCallback(
-    (updated?: Partial<RunwayItemMetrics>) => {
+  const updateActiveMass = useCallback(
+    (updated: Partial<RunwayItemMetrics>) => {
       const eng = engineRef.current;
       const count = itemsRef.current.length;
       if (count === 0) return;
       const activeIdx = mod(eng.target, count);
       const current = itemsRef.current[activeIdx]!;
-      const merged: RunwayItemMetrics = { ...current, ...updated };
-      itemsRef.current[activeIdx] = merged;
-
-      eng.landed = false;
-      if (eng.reducedMotion) {
-        eng.countVal = merged.displayValue;
-        eng.countV = 0;
-        eng.landed = true;
-      } else {
-        eng.countVal = 0;
-        eng.countV = 0;
-      }
+      itemsRef.current[activeIdx] = { ...current, ...updated };
       wake();
     },
     [wake]
@@ -475,17 +406,6 @@ export function useRunway({
       if (w <= 0 || h <= 0) return;
       eng.width = w;
       eng.height = h;
-
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-      }
       wake();
     };
 
@@ -502,10 +422,6 @@ export function useRunway({
 
     if (!eng.initialized) {
       eng.initialized = true;
-      eng.landed = false;
-      if (eng.reducedMotion && itemsRef.current[0]) {
-        eng.countVal = itemsRef.current[0].displayValue;
-      }
       wake();
     }
 
@@ -518,7 +434,7 @@ export function useRunway({
       }
       eng.running = false;
     };
-  }, [canvasRef, stageRef, wake]);
+  }, [stageRef, wake]);
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -537,7 +453,12 @@ export function useRunway({
       const clickedTub = targetEl?.closest<HTMLElement>('[data-runway-index]');
       const clickedIdx = clickedTub ? Number(clickedTub.dataset.runwayIndex) : -1;
       const nextIdx = mod(eng.target + 1, itemsRef.current.length);
-      const clickedNextLane = Boolean(targetEl?.closest('[data-runway-next-lane="true"]'));
+
+      // Check if click landed inside the right diagonal curtain wedge zone
+      const rect = stageEl.getBoundingClientRect();
+      const relX = (event.clientX - rect.left) / Math.max(1, rect.width);
+      const { wedgeTopPct, wedgeSlantPct } = getLayoutAnchors(rect.width);
+      const clickedNextWedge = relX * 100 >= wedgeTopPct - wedgeSlantPct * 0.5;
 
       stageEl.setPointerCapture(event.pointerId);
       eng.drag = {
@@ -549,7 +470,7 @@ export function useRunway({
         lastTime: event.timeStamp,
         velocityPxMs: 0,
         moved: false,
-        clickedNext: clickedIdx === nextIdx || clickedNextLane,
+        clickedNext: clickedIdx === nextIdx || clickedNextWedge,
       };
       wake();
     },
@@ -564,7 +485,6 @@ export function useRunway({
     const dx = event.clientX - drag.startX;
     if (!drag.moved && Math.abs(dx) > DRAG_ACTIVATION_PX) {
       drag.moved = true;
-      eng.landed = false;
     }
     if (!drag.moved) return;
 
@@ -636,7 +556,7 @@ export function useRunway({
   return {
     stepBy,
     jumpToIndex,
-    reweighActive,
+    updateActiveMass,
     stageHandlers: {
       onPointerDown,
       onPointerMove,

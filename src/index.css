@@ -124,79 +124,60 @@ h1, h2, h3, .font-display {
   animation: kx-badge-pop 280ms var(--ease-out);
 }
 
-/* Hero Editorial Monolito — Scale Runway */
+/* Hero Editorial Monolito — Coupled Physical Curtain Runway */
 .font-hero {
   font-family: var(--font-hero);
   font-variant-numeric: tabular-nums;
 }
 
 .kx-runway-stage {
-  --runway-base-h: 224px;
+  --runway-base-h: 252px;
 }
 @media (min-width: 768px) {
   .kx-runway-stage {
-    --runway-base-h: 256px;
+    --runway-base-h: 288px;
   }
 }
 @media (min-width: 1024px) {
   .kx-runway-stage {
-    --runway-base-h: clamp(268px, 46svh, 344px);
+    --runway-base-h: clamp(305px, 53svh, 412px);
   }
 }
 
-.kx-runway-wedge {
-  clip-path: polygon(24% 0, 100% 0, 100% 100%, 0% 100%);
+.kx-curtain-sheet {
+  will-change: clip-path, opacity;
 }
 
-@keyframes kx-curtain-wipe-next {
-  from {
-    clip-path: polygon(100% 0, 100% 0, 100% 100%, 88% 100%);
-  }
-  to {
-    clip-path: polygon(-12% 0, 100% 0, 100% 100%, 0% 100%);
-  }
+/* 3-part architectural curtain fold: 42px feathered cast penumbra + 1px contact crease + 1.5px warm ivory rim light */
+.kx-curtain-seam {
+  margin-left: -44px;
+  background: linear-gradient(
+    90deg,
+    rgba(23, 22, 21, 0) 0%,
+    rgba(23, 22, 21, 0.032) 38%,
+    rgba(23, 22, 21, 0.088) 76%,
+    rgba(23, 22, 21, 0.165) 83.5%,
+    rgba(255, 254, 250, 0.86) 86%,
+    rgba(255, 254, 250, 0.24) 90%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform-origin: center center;
+  will-change: transform, opacity;
 }
 
-@keyframes kx-curtain-wipe-prev {
-  from {
-    clip-path: polygon(0% 0, 12% 0, 0% 100%, 0% 100%);
-  }
-  to {
-    clip-path: polygon(0% 0, 112% 0, 100% 100%, 0% 100%);
-  }
-}
-
-@keyframes kx-curtain-fade {
+@keyframes kx-monolith-enter {
   from {
     opacity: 0;
+    transform: translate3d(0, 5px, 0);
   }
   to {
     opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
-.kx-curtain-next {
-  animation: kx-curtain-wipe-next 560ms var(--ease-out) both;
-  will-change: clip-path;
-}
-
-.kx-curtain-prev {
-  animation: kx-curtain-wipe-prev 560ms var(--ease-out) both;
-  will-change: clip-path;
-}
-
-.kx-runway-ruler {
-  background:
-    repeating-linear-gradient(90deg, rgba(23, 22, 21, 0.34) 0 1.5px, transparent 1.5px 54px),
-    repeating-linear-gradient(90deg, rgba(23, 22, 21, 0.2) 0 1px, transparent 1px 13.5px) bottom / 100% 5px no-repeat;
-}
-
-.kx-scale-plate {
-  background: linear-gradient(180deg, #FFFFFF 0%, #EAE6DE 55%, #CFC9BE 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -2px 0 rgba(23, 22, 21, 0.12),
-    0 12px 20px -10px rgba(23, 22, 21, 0.34);
+.kx-monolith-swap {
+  animation: kx-monolith-enter 190ms var(--ease-out) both;
 }
 
 .kx-runway-tub {
@@ -228,12 +209,6 @@ h1, h2, h3, .font-display {
 /* Scroll-driven brand ribbon */
 .kx-scroll-ribbon {
   transform: translate3d(calc(var(--scroll-y, 0) * -0.16px), 0, 0);
-  will-change: transform;
-}
-
-/* Scroll-driven Footer watermark rise */
-.kx-footer-rise {
-  transform: translate3d(0, calc((1 - var(--p, 1)) * 38%), 0);
   will-change: transform;
 }
 
@@ -358,12 +333,39 @@ h1, h2, h3, .font-display {
   }
 }
 
+@keyframes kx-sheet-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes kx-sheet-panel-out {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 .kx-sheet-backdrop {
   animation: kx-sheet-backdrop-in 220ms ease-out both;
 }
 
+.kx-sheet-backdrop-exit {
+  animation: kx-sheet-backdrop-out 180ms ease-in both;
+}
+
 .kx-sheet-panel {
-  animation: kx-sheet-panel-in 320ms var(--ease-drawer) both;
+  animation: kx-sheet-panel-in 300ms var(--ease-drawer) both;
+  will-change: transform;
+}
+
+.kx-sheet-panel-exit {
+  animation: kx-sheet-panel-out 180ms var(--ease-drawer) both;
   will-change: transform;
 }
 
@@ -416,14 +418,16 @@ h1, h2, h3, .font-display {
     transition: opacity 160ms ease !important;
     filter: none !important;
   }
-  .kx-curtain-next,
-  .kx-curtain-prev {
-    animation: kx-curtain-fade 180ms ease both !important;
-    clip-path: none !important;
+  .kx-curtain-sheet {
+    transition: opacity 160ms ease !important;
+  }
+  .kx-monolith-swap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
   .kx-scroll-expand,
-  .kx-scroll-ribbon,
-  .kx-footer-rise {
+  .kx-scroll-ribbon {
     transform: none !important;
     border-radius: 0 !important;
   }
